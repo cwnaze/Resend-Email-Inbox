@@ -218,6 +218,8 @@
 	// Does a row exist for this id? Decides whether a now-blank draft has to be
 	// deleted on the server or can simply not be saved.
 	let stored = $state(untrack(() => data.savedDraft !== null));
+	// The draft was sent or discarded from another tab; this page no longer saves it.
+	let draftGone = $state(false);
 	let lastSaved: string | null = untrack(() => (form ? null : snapshot));
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let dirtySince: number | null = null;
@@ -247,7 +249,7 @@
 	const KEEPALIVE_MAX_BYTES = 60_000;
 
 	async function put(payload: string, keepalive: boolean): Promise<void> {
-		const response = await fetch(draftsUrl, {
+		const response = await fetch(stored ? `${draftsUrl}?existing=1` : draftsUrl, {
 			method: 'PUT',
 			headers: { 'content-type': 'application/json' },
 			body: payload,
@@ -258,7 +260,17 @@
 			saved: boolean;
 			created?: boolean;
 			updatedAt?: string;
+			gone?: boolean;
 		};
+		if (result.gone) {
+			// Sent or discarded elsewhere (another tab): stop saving, and say so.
+			lastSaved = payload;
+			stored = false;
+			draftGone = true;
+			saveStatus = 'idle';
+			void invalidate('app:drafts');
+			return;
+		}
 		lastSaved = payload;
 		if (result.updatedAt) savedAt = new Date(result.updatedAt);
 		const wasStored = stored;
@@ -280,7 +292,7 @@
 	function save(): Promise<void> | void {
 		clearTimeout(timer);
 		timer = undefined;
-		if (submitting) return;
+		if (submitting || draftGone) return;
 		if (inflight) {
 			queued = true;
 			return inflight;
@@ -324,7 +336,7 @@
 	function flushOnLeave() {
 		clearTimeout(timer);
 		timer = undefined;
-		if (submitting) return;
+		if (submitting || draftGone) return;
 		const payload = snapshot;
 		if (payload === lastSaved || (blank && !stored)) return;
 		const keepalive = new Blob([payload]).size <= KEEPALIVE_MAX_BYTES;
@@ -347,7 +359,7 @@
 	// than SAVE_MAX_WAIT_MS, so steady typing still saves.
 	$effect(() => {
 		const current = snapshot;
-		if (!browser || submitting || current === lastSaved) return;
+		if (!browser || submitting || draftGone || current === lastSaved) return;
 		const now = Date.now();
 		dirtySince ??= now;
 		clearTimeout(timer);
@@ -474,7 +486,9 @@
 						: 'text-text-muted'}"
 					title={saveStatus === 'saved' && savedAt ? `Draft saved at ${clock(savedAt)}` : undefined}
 				>
-					{#if saveStatus === 'saving'}
+					{#if draftGone}
+						Sent or discarded in another tab; not saving
+					{:else if saveStatus === 'saving'}
 						<span aria-hidden="true" class="text-accent-secondary">[</span><span class="saving"
 							>Saving…</span
 						><span aria-hidden="true" class="text-accent-secondary">]</span>

@@ -17,7 +17,7 @@ import { deleteDraft, saveDraft } from '$lib/server/db/drafts';
 import { discardPendingAttachments } from '$lib/server/outbound/uploads';
 import { deleteFromR2 } from '$lib/server/r2';
 
-export const PUT: RequestHandler = async ({ request, cookies }) => {
+export const PUT: RequestHandler = async ({ request, cookies, url }) => {
 	const session = await validateSession(db, cookies);
 	if (!session) error(401, 'Not authenticated.');
 
@@ -43,6 +43,9 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 		return json({ saved: false, removed: removed !== undefined });
 	}
 
-	const { draft: row, created } = await saveDraft(db, draft);
+	// `?existing=1`: the page saved this draft before, so it may only update it (see saveDraft).
+	const existingOnly = url.searchParams.get('existing') === '1';
+	const { draft: row, created } = await saveDraft(db, draft, new Date(), existingOnly);
+	if (!row) return json({ saved: false, gone: true });
 	return json({ saved: true, created, updatedAt: row.updatedAt.toISOString() });
 };

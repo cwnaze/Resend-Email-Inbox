@@ -20,11 +20,18 @@ export type Draft = typeof drafts.$inferSelect;
  * `created_at` is this call's `now`), not from a read-before-write that a racing
  * save could invalidate.
  */
+/**
+ * Upserts a draft. With `existingOnly`, only updates: a draft the page already saved
+ * once and whose row is now gone was sent or discarded (perhaps from another tab), and
+ * recreating it would put mail that already went out back in Drafts, one click from
+ * going out twice. Then answers `{ draft: null, created: false }`.
+ */
 export async function saveDraft(
 	db: Database,
 	draft: DraftPayload,
-	now: Date = new Date()
-): Promise<{ draft: Draft; created: boolean }> {
+	now: Date = new Date(),
+	existingOnly = false
+): Promise<{ draft: Draft | null; created: boolean }> {
 	const fields = {
 		toText: draft.to,
 		ccText: draft.cc,
@@ -36,6 +43,14 @@ export async function saveDraft(
 		attachments: draft.attachments,
 		updatedAt: now
 	};
+	if (existingOnly) {
+		const [updated] = await db
+			.update(drafts)
+			.set(fields)
+			.where(eq(drafts.id, draft.id))
+			.returning();
+		return { draft: updated ?? null, created: false };
+	}
 	const [row] = await db
 		.insert(drafts)
 		.values({ id: draft.id, ...fields, createdAt: now })

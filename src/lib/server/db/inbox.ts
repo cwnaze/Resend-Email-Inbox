@@ -17,6 +17,10 @@ import {
 } from '../../inbox/search';
 import type { ListCursor } from '../../inbox/params';
 
+/** How much of each body the list reads (see `listInboxThreads`). HTML gets more room for markup. */
+const LIST_BODY_TEXT_CHARS = 4_000;
+const LIST_BODY_HTML_CHARS = 16_000;
+
 export type InboxThreadRow = {
 	threadId: string;
 	/** Normalized (lowercased, `Re:`-stripped) — see the threading notes. */
@@ -323,8 +327,12 @@ export async function listInboxThreads(
 			fromName: emails.fromName,
 			direction: emails.direction,
 			toEmails: emails.toEmails,
-			bodyText: emails.bodyText,
-			bodyHtml: emails.bodyHtml,
+			// Only the head of each body: a row needs a one-line snippet (or a search hit's
+			// neighbourhood), and a loaded list can hold INBOX_MAX_LOADED rows, so full
+			// bodies (an HTML newsletter is hundreds of KB) would make one page load pull
+			// and parse hundreds of MB. A hit past the head falls back to the plain snippet.
+			bodyText: sql<string | null>`substr(${emails.bodyText}, 1, ${LIST_BODY_TEXT_CHARS})`,
+			bodyHtml: sql<string | null>`substr(${emails.bodyHtml}, 1, ${LIST_BODY_HTML_CHARS})`,
 			receivedAt: emails.receivedAt,
 			messageCount: sql<number>`(
 				select count(*) from ${emails} ce

@@ -50,6 +50,7 @@ const expectedIndexes = [
 	'contacts_email_unique',
 	'drafts_updated_at_idx',
 	'emails_is_read_is_deleted_idx',
+	'emails_pulse_idx',
 	'emails_message_id_unique',
 	'emails_thread_id_idx',
 	'sessions_token_hash_unique',
