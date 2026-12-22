@@ -30,6 +30,16 @@ if (found.length)
 	console.warn(
 		`Note: ${found.join(', ')} present but not loaded; dev:run sets every variable itself.`
 	);
-const child = spawn(argv[0], argv.slice(1), { cwd: root, env: localEnv(), stdio: 'inherit' });
+// On Windows `npx` and friends are .cmd shims, which only a shell can start.
+const child = spawn(argv[0], argv.slice(1), {
+	cwd: root,
+	env: localEnv(),
+	stdio: 'inherit',
+	shell: process.platform === 'win32'
+});
+child.on('error', (e) => {
+	console.error(`dev:run: could not start ${argv[0]}: ${e.message}`);
+	process.exit(127);
+});
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => child.kill(sig));
 child.on('exit', (code, sig) => process.exit(code ?? (sig ? 1 : 0)));

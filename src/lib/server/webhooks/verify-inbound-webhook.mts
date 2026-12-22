@@ -145,10 +145,17 @@ if (!apiKey || !tursoUrl || !tursoToken) {
 		// very first ingest below is answered as a duplicate and every assertion
 		// about the *newly stored* row silently describes whatever an older run
 		// wrote — which is how a stale, pre-US-E04 thread row survived here.
-		// Emails first, then their now-empty threads: `emails.thread_id` is a real
+		// Attachments, then emails, then their now-empty threads: `emails.thread_id` is a real
 		// FK and this connection enforces it.
 		const { rows: staleThreads } = await turso.execute({
 			sql: 'select thread_id from emails where message_id = ?',
+			args: [received.message_id]
+		});
+		// Attachments before their email: `attachments.email_id` is an FK too, and a
+		// message delivered with an attachment (any `npm run dev:deliver --attach`)
+		// would otherwise make this delete fail.
+		await turso.execute({
+			sql: 'delete from attachments where email_id in (select id from emails where message_id = ?)',
 			args: [received.message_id]
 		});
 		await turso.execute({

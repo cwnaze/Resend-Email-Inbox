@@ -28,11 +28,13 @@ export function webhookSecret() {
 	return fs.readFileSync(f, 'utf8').trim();
 }
 
-// What a child may inherit from the shell: the basics a process needs, and nothing that could
-// point it at a real service (NODE_OPTIONS can carry --env-file; any production variable not
-// overridden below would otherwise ride along).
+// What a child may inherit from the shell: what a process needs to run on this machine (paths,
+// locale, proxy and CA settings), the dev-only knobs the scripts document (VERIFY_*,
+// WEBHOOK_BASE_URL, DEBUG), and nothing that could point it at a real service. NODE_OPTIONS can
+// carry --env-file, and a production variable not overridden below would otherwise ride along.
+// Pass anything else explicitly: `npm run dev:run -- env NAME=value <command>`.
 const INHERIT =
-	/^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TEMP|TMP|TERM|COLORTERM|FORCE_COLOR|NO_COLOR|LANG|LC_\w+|TZ|CI|SystemRoot|ComSpec|PATHEXT|APPDATA|LOCALAPPDATA|npm_\w+)$/;
+	/^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TEMP|TMP|TERM|COLORTERM|FORCE_COLOR|NO_COLOR|LANG|LC_\w+|TZ|CI|XDG_\w+|DEBUG|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|(HTTPS?|NO|ALL)_PROXY|(https?|no|all)_proxy|VERIFY_\w+|WEBHOOK_BASE_URL|ORIGIN|BODY_SIZE_LIMIT|PROTOCOL_HEADER|HOST_HEADER|SystemRoot|SYSTEMROOT|ComSpec|COMSPEC|PATHEXT|WINDIR|APPDATA|LOCALAPPDATA|USERPROFILE|npm_\w+)$/;
 
 export function localEnv() {
 	const inherited = Object.fromEntries(
@@ -53,6 +55,8 @@ export function localEnv() {
 		RESEND_API_KEY: 're_local_dev',
 		RESEND_BASE_URL: `http://127.0.0.1:${ports.resend}`,
 		AUTH_RECIPIENT_EMAIL: 'casey@localhost.test',
+		// Where scripts reach the local app (verify-inbound-webhook.mts); a shell value wins.
+		WEBHOOK_BASE_URL: process.env.WEBHOOK_BASE_URL || `http://127.0.0.1:${ports.app}`,
 		RESEND_INBOUND_WEBHOOK_SECRET: webhookSecret(),
 		CONTACT_ALLOWED_ORIGINS: `http://localhost:${ports.app},http://127.0.0.1:${ports.app}`
 	};
