@@ -18,6 +18,8 @@
 	 * *this* document, only into the sandboxed one.
 	 */
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { threadActionSearch } from '$lib/inbox/thread-ops';
 	import type { ResolvedPathname } from '$app/types';
 	import EmailHtmlBody from './EmailHtmlBody.svelte';
 	import AttachmentList from './AttachmentList.svelte';
@@ -212,7 +214,8 @@
 		<a href={forwardHref} aria-label={`Forward message from ${message.sender}`} class="act"
 			>Forward
 		</a>
-		<form method="POST" action="?/deleteMessage">
+		<!-- The page's query (?box=…) rides in the action URL, or the action would lose it. -->
+		<form method="POST" action={threadActionSearch('deleteMessage', page.url.searchParams)}>
 			<input type="hidden" name="emailId" value={message.id} />
 			<button
 				type="submit"

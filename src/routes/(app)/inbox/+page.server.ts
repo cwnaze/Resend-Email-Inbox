@@ -51,11 +51,12 @@ export const load: PageServerLoad = async ({ url }) => {
 		countInboxThreads(db, scope),
 		filter === 'read' ? Promise.resolve(0) : countInboxThreads(db, { ...scope, filter: 'unread' })
 	]);
-	// A list loaded past the cap stops growing: the head is the newest
-	// `INBOX_MAX_LOADED` rows, and the page after the cursor is not shown,
-	// because it would not join up with them.
-	const capped = head.length >= INBOX_MAX_LOADED;
-	const rows = capped ? head : [...head, ...tail.slice(0, INBOX_PAGE_SIZE)];
+	// The list never shows more than `INBOX_MAX_LOADED` rows in all (head and tail
+	// together): that is also the most ids one bulk action accepts (`MAX_THREAD_IDS`),
+	// so Select all always fits, and the next Load more's head query (limited to the
+	// cap) returns every row already on screen. Rows past the cap mean "capped".
+	const capped = head.length + tail.length > INBOX_MAX_LOADED;
+	const rows = [...head, ...tail.slice(0, INBOX_PAGE_SIZE)].slice(0, INBOX_MAX_LOADED);
 	const hasMore = !capped && tail.length > INBOX_PAGE_SIZE;
 
 	const search = parseInboxSearch(query);

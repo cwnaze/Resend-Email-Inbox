@@ -89,7 +89,10 @@ export function threadOpMessage(op: ThreadOp, count: number): string {
  * `CLAUDE.md`), so the mailbox, filter and search the page was showing ride in
  * the action URL — the handler reads them back to redirect to the same view.
  */
-export function threadActionSearch(op: ThreadOp | 'emptyTrash', current: URLSearchParams): string {
+export function threadActionSearch(
+	op: ThreadOp | 'emptyTrash' | 'deleteMessage',
+	current: URLSearchParams
+): string {
 	const rest = new URLSearchParams(current);
 	// A stale action key from a previous POST URL must not ride along.
 	for (const key of [...rest.keys()]) if (key.startsWith('/')) rest.delete(key);
