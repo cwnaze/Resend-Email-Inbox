@@ -59,7 +59,8 @@ These apply everywhere, so they stay in the index:
 ## Workflow
 
 - This repo follows the Ralph per-story branch + PR workflow described in `agents/ralph.md`, driven by `agents/prd.json`. One story per branch/PR; the agent opens the PR, runs `/code-review` on it, fixes findings and re-reviews until a pass is clean, then squash-merges to `main` itself.
-- **One story per session.** After a merge, the next story starts in a fresh session (`/clear`), so each story is implemented by an agent whose context is `main` + the docs rather than the accumulated transcript of earlier stories. That's what makes `agents/ralph.md`, `agents/progress.txt` and this file the actual handoff — anything a later story needs to know has to be written down in one of them before the merge, not left in conversation.
+- **Stories run one at a time, as many per session as asked** (Opus 5.5; one by default). Each is its own branch, PR, review loop and merge, and its learnings go into `agents/ralph.md`, `agents/progress.txt` or this file before the merge: compaction drops detail, and the next story may start in a fresh session.
+- **Verify against `npm run dev:local`**, never the live inbox (US-K01): fake R2 and Resend, local database, mail via `npm run dev:deliver`.
 
 ## graphify
 

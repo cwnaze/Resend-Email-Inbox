@@ -2,7 +2,7 @@
 
 You are an autonomous coding agent working on a software project.
 
-**Driver:** these instructions describe ONE iteration only and assume a fresh agent with no memory of prior iterations. **This project uses a per-story branch + PR + self-review-loop + self-merge workflow.** One iteration = one story: implement it, open a PR, review that PR, fix what the review finds, re-review until a pass comes back clean, merge to `main` — then stop. The next story runs in a **fresh session**, so treat `CLAUDE.md`, `progress.txt` and the PRD notes as the only handoff you get and the only handoff you leave.
+**Driver:** written for Claude Opus 5.5 in Claude Code. **This project uses a per-story branch + PR + self-review-loop + self-merge workflow.** One iteration = one story: implement it, open a PR, review that PR, fix what the review finds, re-review until a pass comes back clean, merge to `main`. A session may run **several iterations back to back** when the human asks for more than one story (see Stop Condition); long sessions keep going through auto-compaction. Either way, treat `CLAUDE.md`, `progress.txt` and the PRD notes as the handoff you get and the handoff you leave: compaction drops detail, and the next story may start in a fresh session, so anything a later story needs has to be written down before the merge.
 
 ## Your Task
 
@@ -10,12 +10,12 @@ You are an autonomous coding agent working on a software project.
 2. Read the progress log at `progress.txt` (check Codebase Patterns section first)
 3. Ensure `main` is up to date (`git checkout main && git pull`), then create a **new branch for this story only**, named `ralph/<story-id>-<short-slug>` (e.g. `ralph/us-001-scaffold`) — branched from the latest `main`, never reusing a prior story's branch and never committing multiple stories to one branch.
 4. Pick the user story with `passes: false` that has the **lowest `priority` number** (1 is highest priority and runs first; higher numbers run later)
-5. Run `showboat init docs/demos/<story_id>.md "<Story Title>"` to begin the proof-of-work log.
+5. Run `uvx showboat init docs/demos/<story_id>.md "<Story Title>"` to begin the proof-of-work log (`uvx showboat …` everywhere below; plain `showboat` if it is installed).
 6. Implement that single user story. Document your progress and capture all successful quality checks (test, lint, typecheck) using the appropriate `showboat` commands.
-7. Verify & Record:
-- If Web: Use rodney to automate browser checks (e.g., rodney open, rodney assert) and wrap them in showboat exec to capture the proof.
-- If Mobile: Use native CLI tools (e.g., adb shell, maestro) and wrap them in showboat exec. Use showboat image to capture simulator/emulator screenshots.
-- If CLI/Lib: Use standard test runners wrapped in showboat exec.
+7. Verify & Record, against **`npm run dev:local`** (local database, fake R2, fake Resend; see `docs/notes/infrastructure.md`), never the live inbox or production data:
+- UI: drive a real browser with whatever browser tool the session has (Claude's browser tools, Claude in Chrome, or a Playwright script; `rodney` if installed) and capture screenshots with `showboat image`. Get mail into the inbox with `npm run dev:deliver`, read login codes from the `dev:local` terminal, and check sent mail in `.dev/resend/outbox.jsonl`.
+- Server/lib: the area's `verify-*.mts` script or a `tsx` check, wrapped in `showboat exec`.
+- Keep captured output deterministic (strip ids, timestamps, PIDs) so `showboat verify` replays it.
 8. Run quality checks (e.g., typecheck, lint, test - use whatever your project requires).
 9. Run showboat verify on the demo file to ensure the whole sequence is reproducible.
 10. Reflect: Update "Codebase Patterns" in CLAUDE.md.
@@ -31,23 +31,20 @@ You are an autonomous coding agent working on a software project.
 14. Update the PRD to set `passes: true` for the completed story, and commit that PRD update on the same story branch (`chore(US-XXX): mark story complete` or folded into the main story commit)
 15. Append your progress to `progress.txt`, and commit that update on the same story branch
 16. Push the branch (`git push -u origin <branch-name>`) and open a PR against `main` via `gh pr create` — title `<type>(<story-id>): <short summary>` matching the primary commit, body summarizing what was implemented and how it was verified.
-17. **Review/fix loop.** Run the `/code-review` skill against the PR's diff. Then:
+17. **Review/fix loop.** Run the `/code-review` skill on the PR (`/code-review <PR number>`, default effort; it reports findings as JSON with a severity). Then:
     - If it reports findings: fix every one of them on the story branch (or, for a finding you judge to be a false positive, say so explicitly in your report and why), re-run the quality checks, commit, and push.
     - Re-run `/code-review` on the updated diff.
     - Repeat until a review pass returns **zero findings**. There is no round cap — keep looping. If you find yourself oscillating (the same finding reappearing after a fix, or fixes trading one finding for another across three-plus rounds), stop looping and report the deadlock instead of merging.
 18. Once a review pass is clean and `npm run check` + `npm run lint` + `showboat verify` all pass on the final commit, merge the PR to `main` (`gh pr merge --squash --delete-branch`), then `git checkout main && git pull`.
-19. **Stop.** One story per session: after the merge, report the merged PR URL and say which story is next, then stop. The next story runs in a **fresh session** — the human clears the context (`/clear`) and re-invokes these instructions, which is why step 1 assumes an agent with no memory of prior iterations. Do not start the next story in this session.
+19. **Next story or stop** (see Stop Condition): if the human asked for more than one story and stories remain, go back to step 1 for the next one: re-read `prd.json` and `progress.txt` rather than trusting what you remember of them. Otherwise report the merged PR URL and the next story's id, then stop.
 
     This is the reason steps 10/12/14/15 are not optional busywork: everything the next story needs — patterns, gotchas, why a structure is the way it is — has to be in `CLAUDE.md`, `progress.txt` or the PRD notes **before** the merge, because the agent that picks up the next story cannot see this conversation.
 
-### Tool Discovery & Usage Rules
-You have two primary specialized tools. Treat their `--help` outputs as your definitive skill specifications:
-
-- **Showboat:** Use for documenting and verifying work across all platforms (Web, Mobile, CLI).
-  - *Constraint:* Use `showboat --help` to understand how to capture output and verify demos.
-- **Rodney:** Use for Web-based automation, verification, and visual proof.
-  - *Constraint:* Use `rodney --help` to understand how to drive Chrome, take screenshots, or assert DOM states.
-  - *Context:* Use `rodney --local` to ensure browser sessions are scoped to the current project/iteration.
+### Tools
+- **Showboat** (`uvx showboat`): the proof-of-work log. `uvx showboat --help` is the spec; `exec` captures a command, `image` a screenshot, `pop` removes the last entry, `verify` replays every block.
+- **`npm run dev:local` / `npm run dev:deliver`**: the local app and its fakes, for every check that needs the app running. Nothing in a story's verification touches production.
+- **A browser**: Claude's browser tools, Claude in Chrome, or a Playwright script; `rodney` (`rodney --help`, `rodney --local`) if it is installed. Use what the session has; don't install one mid-story without saying so.
+- **`/code-review`**: the review in step 17.
 
 ## Progress Report Format
 
@@ -111,19 +108,20 @@ Only update CLAUDE.md if you have **genuinely reusable knowledge** that would he
 - Keep changes focused and minimal
 - Follow existing code patterns
 
-## Browser Testing (If Available)
+## Browser Testing
 
-For any story that changes UI, verify it works in the browser if you have browser testing tools configured (e.g., via MCP):
+For any story that changes UI, verify it in a real browser against `npm run dev:local`:
 
-1. Navigate to the relevant page
-2. Verify the UI changes work as expected
-3. Take a screenshot if helpful for the progress log
+1. Sign in with the code printed in the `dev:local` terminal (`-- --reset` clears the login-code rate limit along with all local data)
+2. Seed what the story needs (`npm run dev:deliver` for mail; the demo seeder runs on a fresh `.dev/`)
+3. Exercise the change, including its empty, error and narrow-screen states
+4. Capture screenshots into the demo with `showboat image`
 
-If no browser tools are available, note in your progress report that manual browser verification is needed.
+If no browser tool is available, say so in the progress report: the story then needs manual browser verification before it can pass.
 
 ## Stop Condition
 
-**Always stop after one story**, whether it merged or not. Report the PR URL, what was verified, and which story is next; the human then clears the session and starts the next one. Never begin a second story in the same session, even if time and context remain.
+**Run as many stories as the human asked for**: one by default; "the next 3", "the whole backlog" and so on mean that many, in priority order, each through all of steps 1-18 on its own branch and PR. Stop early on a deadlock or a blocker. After the last one, report every PR URL, what was verified, and which story is next.
 
 Three ways an iteration ends:
 
@@ -133,9 +131,9 @@ Three ways an iteration ends:
 
 ## Important
 
-- Work on ONE story per session, on its own branch, ending in exactly one merged PR
+- Every story on its own branch, ending in exactly one merged PR; never two stories on one branch
 - Never merge a PR whose latest review pass still has open findings
-- Never start a second story in the same session — the next one gets a fresh context
+- Never start a story while the previous one's PR is still open: merge it, or stop and report
 - Commit frequently within the story's branch
 - Keep CI green
 - Read the Codebase Patterns section in progress.txt before starting
