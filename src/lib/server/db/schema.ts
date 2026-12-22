@@ -48,7 +48,13 @@ export const threads = sqliteTable(
 		// copy of the thread. Both timestamps are null when the thread is not in
 		// that state; `trashed_at` does not clear `archived_at`, so restoring a
 		// thread from Trash puts it back exactly where it was.
-		isStarred: integer('is_starred', { mode: 'boolean' }).notNull().default(false),
+		// `sql\`0\``, never `.default(false)`, on a NOT NULL column added to an existing
+		// table: drizzle-kit reads a `false` default as "no default" and its push then
+		// plans `DELETE FROM threads` to satisfy NOT NULL (run silently under --force).
+		// See docs/notes/infrastructure.md.
+		isStarred: integer('is_starred', { mode: 'boolean' })
+			.notNull()
+			.default(sql`0`),
 		archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
 		trashedAt: integer('trashed_at', { mode: 'timestamp_ms' })
 	},

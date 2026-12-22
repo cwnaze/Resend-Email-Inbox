@@ -18,6 +18,7 @@ import { createFakeR2 } from './fake-r2.mjs';
 import { createFakeResend } from './fake-resend.mjs';
 import net from 'node:net';
 import {
+	dbFile,
 	devDir,
 	envFilesPresent,
 	localEnv,
@@ -82,6 +83,23 @@ const resend = createFakeResend({
 await new Promise((ok, no) => r2.once('error', no).listen(R2_PORT, '127.0.0.1', ok));
 await new Promise((ok, no) => resend.once('error', no).listen(RESEND_PORT, '127.0.0.1', ok));
 
+// A copy of the database before every push. `--force` approves whatever drizzle-kit plans, and
+// it has planned a silent `DELETE FROM` before (a NOT NULL column added with `.default(false)`,
+// see docs/notes/infrastructure.md). Five newest are kept in .dev/backups/.
+if (fs.existsSync(dbFile)) {
+	const backups = path.join(dev, 'backups');
+	fs.mkdirSync(backups, { recursive: true });
+	fs.copyFileSync(
+		dbFile,
+		path.join(backups, `local-${new Date().toISOString().replace(/[:.]/g, '-')}.db`)
+	);
+	const old = fs
+		.readdirSync(backups)
+		.filter((f) => /^local-.*\.db$/.test(f))
+		.sort()
+		.slice(0, -5);
+	for (const f of old) fs.unlinkSync(path.join(backups, f));
+}
 await run(bin('drizzle-kit'), ['push', '--force'], 'Schema push');
 if (!fs.existsSync(seededMarker)) {
 	await run(bin('tsx'), ['src/lib/server/db/seed-f03-demo.mts'], 'Demo seed');
