@@ -79,10 +79,10 @@ check(
 	})()
 );
 
-const minted = newOutboundMessageId('casey@caseynazelrod.com');
+const minted = newOutboundMessageId('owner@example.com');
 check(
 	'is angle-bracketed <uuid@domain>, the form In-Reply-To arrives in',
-	/^<[0-9a-f-]{36}@caseynazelrod\.com>$/.test(minted),
+	/^<[0-9a-f-]{36}@example\.com>$/.test(minted),
 	minted
 );
 check('is unique per call', newOutboundMessageId('a@b.com') !== newOutboundMessageId('a@b.com'));
@@ -112,7 +112,7 @@ const emailIds: string[] = [];
 // Deleted before the emails they hang off — the remote connection enforces FKs.
 const attachmentIds: string[] = [];
 
-const sender = 'casey@caseynazelrod.com';
+const sender = 'owner@example.com';
 const sentAt = new Date('2020-01-02T00:00:00.000Z');
 
 try {

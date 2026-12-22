@@ -14,6 +14,12 @@
 import { Resend } from 'resend';
 import type { GetReceivingEmailResponseSuccess } from 'resend';
 import { env } from '$env/dynamic/private';
+import {
+	getAuthSender,
+	getInboxEmail,
+	getInboxName,
+	getNoReplySender
+} from '$lib/server/mail-identity';
 
 function requireEnv(name: 'RESEND_API_KEY' | 'AUTH_RECIPIENT_EMAIL'): string {
 	const value = env[name];
@@ -38,8 +44,6 @@ export function getAuthRecipient(): string {
 	return requireEnv('AUTH_RECIPIENT_EMAIL');
 }
 
-const AUTH_SENDER_EMAIL = 'auth@caseynazelrod.com';
-
 /**
  * Sends the 6-digit login code to the constant AUTH_RECIPIENT_EMAIL via Resend.
  *
@@ -49,7 +53,7 @@ const AUTH_SENDER_EMAIL = 'auth@caseynazelrod.com';
  */
 export async function sendAuthCodeEmail(code: string) {
 	const { error } = await getClient().emails.send({
-		from: AUTH_SENDER_EMAIL,
+		from: getAuthSender(),
 		to: getAuthRecipient(),
 		subject: 'Your login code',
 		text: `Your login code is ${code}. It expires in 10 minutes.`,
@@ -62,18 +66,6 @@ export async function sendAuthCodeEmail(code: string) {
 }
 
 /**
- * Sender of the contact-form auto-reply.
- *
- * `no-reply@` rather than the apex `casey@`: this is an automated
- * acknowledgement, and a submitter who hits reply should be told to write to a
- * monitored address instead of having their follow-up arrive looking like a
- * reply to a robot.
- */
-const NO_REPLY_SENDER_EMAIL = 'no-reply@caseynazelrod.com';
-
-/** Where a contact-form submitter is told to write for anything further. */
-export const CONTACT_REPLY_TO_EMAIL = 'casey@caseynazelrod.com';
-
 /**
  * Acknowledges a contact-form submission to the person who sent it.
  *
@@ -82,11 +74,16 @@ export const CONTACT_REPLY_TO_EMAIL = 'casey@caseynazelrod.com';
  * anything this email contains is something anyone can cause to be sent, from
  * this domain, to any address they choose. Echoing the message body would turn
  * the contact form into a way to send arbitrary text to arbitrary people over
- * caseynazelrod.com's reputation. The body is therefore fixed; only the greeting
+ * the mail domain's reputation. The body is therefore fixed; only the greeting
  * varies, and the name behind it is length-capped and stripped of control
  * characters by `validateSubmission`.
  *
- * `replyTo` still points at the monitored address — a submitter who ignores the
+ * It is sent from `no-reply@<domain>` (`getNoReplySender()`) rather than the
+ * inbox address: this is an automated acknowledgement, and a submitter who hits
+ * reply should be told to write to a monitored address instead of having their
+ * follow-up arrive looking like a reply to a robot.
+ *
+ * `replyTo` still points at the monitored address (`INBOX_EMAIL`) — a submitter who ignores the
  * "don't reply here" line should land somewhere real rather than nowhere.
  *
  * Returns nothing and throws nothing on a provider failure: the caller has
@@ -94,21 +91,22 @@ export const CONTACT_REPLY_TO_EMAIL = 'casey@caseynazelrod.com';
  * successfully-received message into an error the sender sees.
  */
 export async function sendContactAutoReply(to: string, name: string): Promise<void> {
+	const inbox = getInboxEmail();
+	const owner = getInboxName();
 	const text = [
 		`Hi ${name},`,
 		'',
 		"Thanks for reaching out — your message came through, and I'll get back to you as soon as I can.",
 		'',
-		`This address isn't monitored, so if you need anything else in the meantime, write to me directly at ${CONTACT_REPLY_TO_EMAIL}.`,
-		'',
-		'— Casey'
+		`This address isn't monitored, so if you need anything else in the meantime, write to me directly at ${inbox}.`,
+		...(owner ? ['', `— ${owner}`] : [])
 	].join('\n');
 
 	try {
 		const { error } = await getClient().emails.send({
-			from: NO_REPLY_SENDER_EMAIL,
+			from: getNoReplySender(),
 			to,
-			replyTo: CONTACT_REPLY_TO_EMAIL,
+			replyTo: inbox,
 			subject: 'Thanks for getting in touch',
 			text
 		});
@@ -122,19 +120,16 @@ export async function sendContactAutoReply(to: string, name: string): Promise<vo
 /**
  * The address outbound mail is sent as (US-H02, FR-1).
  *
- * A server-side constant like `AUTH_SENDER_EMAIL`, not a request input and not
- * an env var: the sending domain is fixed by the Resend account, and `from` is
- * the one field of an outbound send that must never be influenced by what the
- * form submitted.
+ * `INBOX_EMAIL` (`lib/server/mail-identity.ts`): deployment configuration, never
+ * a request input. `from` is the one field of an outbound send that must never
+ * be influenced by what the form submitted.
  *
- * On the apex, which is where Resend holds the MX (see CLAUDE.md) — so a reply
- * to something this app sent comes back through the inbound webhook and lands in
- * this inbox, rather than bouncing off a subdomain nothing receives.
+ * It must be on the domain whose MX Resend holds, so a reply to something this
+ * app sent comes back through the inbound webhook and lands in this inbox, rather
+ * than bouncing off a subdomain nothing receives.
  */
-const OUTBOUND_SENDER_EMAIL = 'casey@caseynazelrod.com';
-
 export function getOutboundSender(): string {
-	return OUTBOUND_SENDER_EMAIL;
+	return getInboxEmail();
 }
 
 export type OutboundEmail = {
@@ -220,7 +215,7 @@ export async function sendOutboundEmail(email: OutboundEmail): Promise<string> {
 	if (email.inReplyTo) headers['In-Reply-To'] = email.inReplyTo;
 
 	const { data, error } = await getClient().emails.send({
-		from: OUTBOUND_SENDER_EMAIL,
+		from: getOutboundSender(),
 		to: email.to,
 		// An empty array is omitted rather than sent: Resend rejects `cc: []` on
 		// some paths, and "no Cc" is the absence of the field.

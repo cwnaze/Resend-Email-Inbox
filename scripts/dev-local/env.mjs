@@ -78,7 +78,7 @@ export function webhookSecret({ create = false } = {}) {
 // variable in the app's own namespaces is dropped and then set to a local value below, cloud
 // credentials are dropped. (NODE_OPTIONS can't smuggle in a .env: Node refuses --env-file there.)
 const DROP =
-	/^(TURSO_|LIBSQL_|DATABASE_URL$|R2_|AWS_|CLOUDFLARE_|CF_|RESEND_|SVIX_|AUTH_|CONTACT_|VERCEL|GOOGLE_APPLICATION_CREDENTIALS$)/;
+	/^(TURSO_|LIBSQL_|DATABASE_URL$|R2_|AWS_|CLOUDFLARE_|CF_|RESEND_|SVIX_|AUTH_|CONTACT_|INBOX_|APP_ORIGIN$|VERCEL|GOOGLE_APPLICATION_CREDENTIALS$)/;
 
 export function localEnv(ports, { createSecret = false } = {}) {
 	const inherited = Object.fromEntries(Object.entries(process.env).filter(([k]) => !DROP.test(k)));
@@ -94,7 +94,11 @@ export function localEnv(ports, { createSecret = false } = {}) {
 		R2_ENDPOINT: `http://127.0.0.1:${ports.r2}`,
 		RESEND_API_KEY: 're_local_dev',
 		RESEND_BASE_URL: `http://127.0.0.1:${ports.resend}`,
-		AUTH_RECIPIENT_EMAIL: 'casey@localhost.test',
+		AUTH_RECIPIENT_EMAIL: 'owner@localhost.test',
+		// The inbox's own address (lib/server/mail-identity.ts). The seeded demo mail is addressed
+		// to owner@example.com, so local replies and Reply-all treat it as "me".
+		INBOX_EMAIL: 'owner@example.com',
+		INBOX_NAME: 'Local Owner',
 		// Where scripts reach the local app (verify-inbound-webhook.mts). A shell value is honored
 		// only when it is loopback: an exported production URL must never receive a local run.
 		WEBHOOK_BASE_URL: isLoopbackUrl(process.env.WEBHOOK_BASE_URL)

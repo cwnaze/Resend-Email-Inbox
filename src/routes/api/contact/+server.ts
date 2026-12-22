@@ -1,4 +1,4 @@
-// POST /api/contact — public contact-form intake for caseynazelrod.com.
+// POST /api/contact — public contact-form intake for the owner's website.
 //
 // The portfolio site is statically built and has no server of its own, so its
 // form posts here cross-origin. The submission is stored directly as an inbound
@@ -22,6 +22,7 @@ import { corsHeaders } from '$lib/server/contact/cors';
 import { allowSubmission } from '$lib/server/contact/rate-limit';
 import { storeContactSubmission, validateSubmission } from '$lib/server/contact/submission';
 import { sendContactAutoReply } from '$lib/server/email/resend';
+import { getInboxEmail } from '$lib/server/mail-identity';
 
 export const OPTIONS: RequestHandler = async ({ request }) => {
 	return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('origin')) });
@@ -57,7 +58,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		);
 	}
 
-	const { email, created } = await storeContactSubmission(db, validated.value);
+	const { email, created } = await storeContactSubmission(db, getInboxEmail(), validated.value);
 
 	// No submitter address in the log line, matching the inbound webhook: the row
 	// id is enough to find the message, and the platform's logs are not the place

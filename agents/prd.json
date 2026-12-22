@@ -558,6 +558,21 @@
       "priority": 37,
       "passes": true,
       "notes": "Built with the impeccable skill, code-led, with the direction pinned by the owner's brief (no interview: the owner was asleep). Mail HTML stays on a white sheet (srcdoc), a deliberate product constraint."
+    },
+    {
+      "id": "US-L02",
+      "title": "Domain-agnostic mail identity: no hardcoded domain or owner address",
+      "description": "As anyone deploying this inbox on their own Resend domain, I want every sending and filing address to come from configuration, so the app works on any domain without code changes.",
+      "acceptanceCriteria": [
+        "INBOX_EMAIL is the address outbound mail is sent as and contact-form mail is filed under; INBOX_NAME optionally signs the contact auto-reply",
+        "Login codes come from auth@<INBOX_EMAIL's domain>, the contact auto-reply from no-reply@<that domain>",
+        "The contact endpoint's default CORS origins derive from the same domain; set-cors.mts takes APP_ORIGIN",
+        "No literal domain remains in app code; .env.example documents the new variables",
+        "npm run check passes; lint passes apart from errors already on main; the contact and outbound verify scripts pass on dev:local"
+      ],
+      "priority": 38,
+      "passes": true,
+      "notes": "Production needs INBOX_EMAIL set in Vercel before this merges, or login-code sending fails (the send throws INBOX_EMAIL is not set)."
     }
   ]
 }

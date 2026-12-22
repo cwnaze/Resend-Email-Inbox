@@ -3,16 +3,18 @@
 // This is the only route in the app a *different* origin is allowed to call, so
 // the allowlist lives here rather than anywhere global — nothing else should
 // inherit it. Origins come from `CONTACT_ALLOWED_ORIGINS` (comma-separated) so
-// the site's domain can change without a deploy of this repo; the defaults cover
-// the portfolio site and local development.
+// the site's domain can change without a deploy of this repo. Unset, the default
+// is the mail domain's own site (`https://<domain>` and `https://www.<domain>`,
+// from INBOX_EMAIL) plus local development.
 import { env } from '$env/dynamic/private';
+import { getMailDomain } from '$lib/server/mail-identity';
 
-const DEFAULT_ORIGINS = [
-	'https://caseynazelrod.com',
-	'https://www.caseynazelrod.com',
-	'http://localhost:5173',
-	'http://localhost:4173'
-];
+const LOCAL_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
+
+function defaultOrigins(): string[] {
+	const domain = getMailDomain();
+	return [`https://${domain}`, `https://www.${domain}`, ...LOCAL_ORIGINS];
+}
 
 function allowedOrigins(): string[] {
 	const configured = (env.CONTACT_ALLOWED_ORIGINS ?? '')
@@ -20,7 +22,7 @@ function allowedOrigins(): string[] {
 		.map((origin) => origin.trim().replace(/\/$/, ''))
 		.filter(Boolean);
 
-	return configured.length > 0 ? configured : DEFAULT_ORIGINS;
+	return configured.length > 0 ? configured : defaultOrigins();
 }
 
 /**
