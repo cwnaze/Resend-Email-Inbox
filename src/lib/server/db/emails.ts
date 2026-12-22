@@ -40,6 +40,8 @@ export type NewOutboundEmail = {
 	messageId: string;
 	inReplyTo: string | null;
 	fromEmail: string;
+	/** The owner's display name (INBOX_NAME) as sent; omitted or null means none. */
+	fromName?: string | null;
 	toEmails: string[];
 	ccEmails: string[];
 	/** Blind copies (US-M03); omitted means none. */

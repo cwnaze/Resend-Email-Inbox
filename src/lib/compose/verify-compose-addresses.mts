@@ -675,5 +675,39 @@ console.log('\ndrafts');
 	);
 }
 
+// Reply all leaves out the inbox's own domain (review of US-M03): any address on it lands
+// back in this inbox, so copying the alias the mail was sent to would mail the owner.
+{
+	const inbound = {
+		direction: 'inbound' as const,
+		fromEmail: 'bob@x.com',
+		toEmails: ['sales@mydomain.com', 'carol@y.org'],
+		ccEmails: ['owner@mydomain.com', 'Dave@Z.net']
+	};
+	check(
+		'reply all: own-domain aliases and the owner are not copied',
+		replyAllRecipients(inbound, 'owner@mydomain.com'),
+		{ to: ['bob@x.com'], cc: ['carol@y.org', 'dave@z.net'] }
+	);
+	check(
+		'reply all: without an own address nothing on any domain is dropped',
+		replyAllRecipients(inbound, '').cc,
+		['sales@mydomain.com', 'carol@y.org', 'owner@mydomain.com', 'dave@z.net']
+	);
+	check(
+		'reply all: a sent original copies only its Cc, minus the own domain',
+		replyAllRecipients(
+			{
+				direction: 'outbound',
+				fromEmail: 'owner@mydomain.com',
+				toEmails: ['bob@x.com'],
+				ccEmails: ['team@mydomain.com', 'carol@y.org']
+			},
+			'owner@mydomain.com'
+		),
+		{ to: ['bob@x.com'], cc: ['carol@y.org'] }
+	);
+}
+
 console.log(`\n${passed}/${passed + failed} checks passed`);
 if (failed > 0) process.exit(1);

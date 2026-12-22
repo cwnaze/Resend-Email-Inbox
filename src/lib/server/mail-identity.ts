@@ -6,7 +6,8 @@
 //                          address outbound mail is sent as (e.g. you@yourdomain.com). Its domain
 //                          must be the one verified in Resend, and it must be on the domain whose
 //                          MX Resend holds, so replies come back through the inbound webhook.
-//   INBOX_NAME   optional  The owner's name, used to sign the contact-form auto-reply.
+//   INBOX_NAME   optional  The owner's name: the display name on mail sent from the inbox
+//                          ("Casey Nazelrod <you@yourdomain.com>") and the auto-reply's signature.
 //
 // Derived from INBOX_EMAIL's domain, never configured separately:
 //   auth@<domain>      sends login codes
@@ -42,7 +43,17 @@ export function getNoReplySender(): string {
 	return `no-reply@${getMailDomain()}`;
 }
 
-/** The owner's name for signatures, or null when INBOX_NAME is unset. */
+/** The owner's name for signatures and the From display name, or null when INBOX_NAME is unset. */
 export function getInboxName(): string | null {
-	return env.INBOX_NAME?.trim() || null;
+	// Header-safe: no line breaks, quotes or angle brackets can reach a From header.
+	const name = env.INBOX_NAME?.replace(/[\r\n"<>\\]/g, ' ')
+		.replace(/\s+/g, ' ')
+		.trim();
+	return name || null;
+}
+
+/** `"Name" <address>` when INBOX_NAME is set, else the bare address. */
+export function withDisplayName(address: string): string {
+	const name = getInboxName();
+	return name ? `"${name}" <${address}>` : address;
 }

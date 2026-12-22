@@ -32,6 +32,7 @@ import {
 import { validateSession } from '$lib/server/auth/session';
 import { getAttachmentsByEmailId } from '$lib/server/db/attachments';
 import { getOutboundSender, sendOutboundEmail } from '$lib/server/email/resend';
+import { getInboxName } from '$lib/server/mail-identity';
 import { newOutboundMessageId } from '$lib/server/outbound/message-id';
 import {
 	AttachmentsTooLargeError,
@@ -518,6 +519,7 @@ export const actions = {
 				// of, and the thread view would show it as a reply that never came.
 				threadId: forwarding ? null : (parent?.threadId ?? null),
 				fromEmail: from,
+				fromName: getInboxName(),
 				toEmails: validation.to,
 				ccEmails: validation.cc,
 				bccEmails: validation.bcc,

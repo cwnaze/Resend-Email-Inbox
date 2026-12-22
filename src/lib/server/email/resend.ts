@@ -18,7 +18,8 @@ import {
 	getAuthSender,
 	getInboxEmail,
 	getInboxName,
-	getNoReplySender
+	getNoReplySender,
+	withDisplayName
 } from '$lib/server/mail-identity';
 
 function requireEnv(name: 'RESEND_API_KEY' | 'AUTH_RECIPIENT_EMAIL'): string {
@@ -104,7 +105,7 @@ export async function sendContactAutoReply(to: string, name: string): Promise<vo
 
 	try {
 		const { error } = await getClient().emails.send({
-			from: getNoReplySender(),
+			from: withDisplayName(getNoReplySender()),
 			to,
 			replyTo: inbox,
 			subject: 'Thanks for getting in touch',
@@ -220,7 +221,8 @@ export async function sendOutboundEmail(email: OutboundEmail): Promise<string> {
 	if (email.inReplyTo) headers['In-Reply-To'] = email.inReplyTo;
 
 	const { data, error } = await getClient().emails.send({
-		from: getOutboundSender(),
+		// "Casey Nazelrod <casey@…>" when INBOX_NAME is set (mail-identity.ts).
+		from: withDisplayName(getOutboundSender()),
 		to: email.to,
 		// An empty array is omitted rather than sent: Resend rejects `cc: []` on
 		// some paths, and "no Cc" is the absence of the field.

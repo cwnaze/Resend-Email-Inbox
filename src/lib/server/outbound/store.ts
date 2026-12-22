@@ -18,6 +18,8 @@ export type SentEmail = {
 	messageId: string;
 	inReplyTo: string | null;
 	fromEmail: string;
+	/** The display name it went out under (INBOX_NAME), if any. */
+	fromName?: string | null;
 	toEmails: string[];
 	ccEmails: string[];
 	/**
@@ -89,6 +91,7 @@ export async function storeSentEmail(
 			messageId: sent.messageId,
 			inReplyTo: sent.inReplyTo,
 			fromEmail: sent.fromEmail,
+			fromName: sent.fromName ?? null,
 			toEmails: sent.toEmails,
 			ccEmails: sent.ccEmails,
 			bccEmails: sent.bccEmails ?? [],

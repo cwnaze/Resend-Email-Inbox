@@ -232,6 +232,16 @@
 	let resubmitting = false;
 
 	const draftsUrl = resolve('/(app)/compose/drafts');
+	// Set as a navigation away starts (and on teardown). A save started on the way out can
+	// finish mid-navigation or after the next page shows; it must not write this page's URL
+	// then (it would cancel the navigation or overwrite the next page's address).
+	let left = false;
+	/**
+	 * Browsers refuse a `keepalive` body over 64 KiB, and a reply quoting a long
+	 * newsletter is past that. Bigger payloads go as an ordinary request (which an
+	 * in-app navigation doesn't cancel); only closing the tab can still lose them.
+	 */
+	const KEEPALIVE_MAX_BYTES = 60_000;
 
 	async function put(payload: string, keepalive: boolean): Promise<void> {
 		const response = await fetch(draftsUrl, {
@@ -254,8 +264,11 @@
 		// The first save makes the draft real: put its id in the address bar so a
 		// reload (or a crash) resumes it, and refresh the shell's Drafts count. A
 		// blank draft that was deleted changes the count too.
-		if (stored !== wasStored) void invalidate('app:drafts');
-		if (result.created) {
+		// Not once the page is left: an invalidate during a navigation re-runs the current
+		// page and overrides the navigation (the owner would stay on compose). The shell's
+		// load re-runs on every navigation anyway, so the count is fresh where they land.
+		if (stored !== wasStored && !left) void invalidate('app:drafts');
+		if (result.created && !left) {
 			replaceState(`${resolve('/(app)/compose')}?${query}` as ResolvedPathname, {});
 		}
 	}
@@ -311,7 +324,16 @@
 		if (submitting) return;
 		const payload = snapshot;
 		if (payload === lastSaved || (blank && !stored)) return;
-		void put(payload, true).catch((error) => console.error(error));
+		const keepalive = new Blob([payload]).size <= KEEPALIVE_MAX_BYTES;
+		void put(payload, keepalive).catch((error) => {
+			console.error(error);
+			// Still here (the tab was only hidden, or the navigation was cancelled): mark
+			// it and try again, rather than waiting for the next keystroke.
+			if (left) return;
+			saveStatus = 'error';
+			clearTimeout(timer);
+			timer = setTimeout(() => void save(), SAVE_RETRY_MS);
+		});
 	}
 
 	// Debounce: every change restarts the timer, but a change never waits longer
@@ -326,7 +348,12 @@
 		timer = setTimeout(() => void save(), wait);
 	});
 
-	beforeNavigate(() => flushOnLeave());
+	// Mark the page as left before flushing: the flush's first save can resolve while the
+	// next page is still loading, and a replaceState then would cancel that navigation.
+	beforeNavigate(() => {
+		left = true;
+		flushOnLeave();
+	});
 
 	onMount(() => {
 		const onHide = () => {
@@ -335,6 +362,7 @@
 		document.addEventListener('visibilitychange', onHide);
 		window.addEventListener('pagehide', flushOnLeave);
 		return () => {
+			left = true;
 			document.removeEventListener('visibilitychange', onHide);
 			window.removeEventListener('pagehide', flushOnLeave);
 			clearTimeout(timer);
