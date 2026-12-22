@@ -41,7 +41,9 @@ const expectedIndexes = [
 	'emails_message_id_unique',
 	'emails_thread_id_idx',
 	'sessions_token_hash_unique',
-	'threads_last_message_at_idx'
+	'threads_last_message_at_idx',
+	// US-M01: Trash is a `trashed_at is not null` scan, and "Empty trash" deletes by it.
+	'threads_trashed_at_idx'
 ];
 const indexes = await client.execute(
 	"select name from sqlite_master where type='index' and sql is not null order by name"
@@ -50,7 +52,7 @@ const actualIndexes = indexes.rows.map((r) => r.name).sort();
 const indexesMatch = JSON.stringify(actualIndexes) === JSON.stringify(expectedIndexes.sort());
 console.log(
 	indexesMatch
-		? 'PASS: all 8 indexes present'
+		? 'PASS: all 9 indexes present'
 		: `FAIL: indexes were ${JSON.stringify(actualIndexes)}`
 );
 

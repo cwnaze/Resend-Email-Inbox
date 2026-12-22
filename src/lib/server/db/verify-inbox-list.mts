@@ -25,7 +25,20 @@ import {
 } from './emails.js';
 import { getThreadAttachment, listAttachmentsForEmails } from './attachments.js';
 import { attachmentContentDisposition, downloadContentType } from '../inbox/download.js';
-import { inboxSearchLikePattern, listInboxThreads } from './inbox.js';
+import { inboxSearchLikePattern, listInboxThreads, mailboxCounts } from './inbox.js';
+import {
+	archiveThreads,
+	deleteThreadsForever,
+	markThreadsRead,
+	markThreadsUnread,
+	restoreThreads,
+	setThreadsStarred,
+	trashThreads,
+	unarchiveThreads
+} from './thread-state.js';
+import { touchThreadForNewMessage, touchThreadForSentMessage } from './emails.js';
+import { MAILBOXES, mailboxSearch, parseMailbox } from '../../inbox/mailbox.js';
+import { inverseThreadOp, threadActionSearch, threadOpMessage } from '../../inbox/thread-ops.js';
 import {
 	absoluteTime,
 	addressListLabel,
@@ -649,6 +662,32 @@ equal(
 equal('rejects an empty type', downloadContentType(''), 'application/octet-stream');
 
 // ---------------------------------------------------------------------------
+// Pure: mailboxes and thread ops (US-M01)
+// ---------------------------------------------------------------------------
+
+console.log('mailbox / thread-ops');
+equal('parses a known mailbox', parseMailbox('trash'), 'trash');
+equal('falls back to the Inbox for junk', parseMailbox('spam'), 'inbox');
+equal('the Inbox link drops ?box=', mailboxSearch('inbox'), '');
+equal('another mailbox sets only ?box=', mailboxSearch('starred'), '?box=starred');
+equal('nav order', [...MAILBOXES], ['inbox', 'starred', 'sent', 'archive', 'trash']);
+equal('archive undoes to unarchive', inverseThreadOp('archive'), 'unarchive');
+equal('trash undoes to restore', inverseThreadOp('trash'), 'restore');
+equal('delete forever has no undo', inverseThreadOp('deleteForever'), null);
+equal('one-thread message', threadOpMessage('archive', 1), 'Archived.');
+equal('many-thread message', threadOpMessage('trash', 3), '3 threads moved to Trash.');
+equal(
+	'action URL carries the list params',
+	threadActionSearch('star', new URLSearchParams('box=starred&q=x')),
+	'?/star&box=starred&q=x'
+);
+equal(
+	'action URL drops a stale action key',
+	threadActionSearch('trash', new URLSearchParams('/star=&box=archive')),
+	'?/trash&box=archive'
+);
+
+// ---------------------------------------------------------------------------
 // listInboxThreads against the live DB
 // ---------------------------------------------------------------------------
 
@@ -1197,6 +1236,193 @@ try {
 		'the thread row itself is not destroyed',
 		(await getThreadById(db, older.id)) !== undefined
 	);
+
+	// -------------------------------------------------------------------------
+	// Mailboxes and thread state (US-M01)
+	// -------------------------------------------------------------------------
+	console.log('mailboxes — live DB');
+
+	const [mbIn, mbSent, mbGone] = await db
+		.insert(threads)
+		.values([
+			{ subject: `${stamp} mb-in`, lastMessageAt: at(30), isRead: false },
+			{ subject: `${stamp} mb-sent`, lastMessageAt: at(31), isRead: true },
+			{ subject: `${stamp} mb-gone`, lastMessageAt: at(32), isRead: true }
+		])
+		.returning();
+	threadIds.push(mbIn.id, mbSent.id, mbGone.id);
+	const mbEmails = await db
+		.insert(emails)
+		.values([
+			{
+				threadId: mbIn.id,
+				messageId: `<${stamp}-mb-in-1@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'mailbox@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'Mailbox inbound',
+				bodyText: 'one',
+				isRead: true,
+				receivedAt: at(29)
+			},
+			{
+				threadId: mbIn.id,
+				messageId: `<${stamp}-mb-in-2@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'mailbox@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'Mailbox inbound 2',
+				bodyText: 'two',
+				isRead: false,
+				receivedAt: at(30)
+			},
+			{
+				threadId: mbSent.id,
+				messageId: `<${stamp}-mb-sent@invalid>`,
+				direction: 'outbound' as const,
+				fromEmail: 'owner@example.com',
+				toEmails: ['someone@example.com'],
+				subject: 'Mailbox outbound',
+				bodyText: 'sent',
+				isRead: true,
+				receivedAt: at(31)
+			},
+			{
+				threadId: mbGone.id,
+				messageId: `<${stamp}-mb-gone@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'purge@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'To be purged',
+				bodyText: 'bye',
+				isRead: true,
+				receivedAt: at(32)
+			}
+		])
+		.returning();
+	emailIds.push(...mbEmails.map((row) => row.id));
+	const goneEmail = mbEmails[3];
+	const [goneAttachment] = await db
+		.insert(attachments)
+		.values({
+			emailId: goneEmail.id,
+			filename: 'a.txt',
+			contentType: 'text/plain',
+			sizeBytes: 1,
+			r2ObjectKey: `${stamp}/purge-key`
+		})
+		.returning();
+	attachmentIds.push(goneAttachment.id);
+
+	const ids = (rows: { threadId: string }[]) =>
+		rows.map((row) => row.threadId).filter((id) => [mbIn.id, mbSent.id, mbGone.id].includes(id));
+	const inBox = async (mailbox: (typeof MAILBOXES)[number], extra = {}) =>
+		ids(await listInboxThreads(db, { limit: 500, mailbox, ...extra }));
+
+	equal('new threads are in the Inbox', (await inBox('inbox')).length, 3);
+	equal('only the outbound thread is in Sent', await inBox('sent'), [mbSent.id]);
+	equal('nothing starred yet', await inBox('starred'), []);
+	const unreadBefore = (await mailboxCounts(db)).inboxUnread;
+
+	equal(
+		'star reports the rows it touched',
+		await setThreadsStarred(db, [mbIn.id, 'nope'], true),
+		1
+	);
+	equal('a starred thread is in Starred', await inBox('starred'), [mbIn.id]);
+	check(
+		'the list row carries isStarred',
+		(await listInboxThreads(db, { limit: 500 })).find((r) => r.threadId === mbIn.id)?.isStarred ===
+			true
+	);
+
+	await archiveThreads(db, [mbIn.id]);
+	check('archive leaves the Inbox', !(await inBox('inbox')).includes(mbIn.id));
+	equal('…and lands in Archive', await inBox('archive'), [mbIn.id]);
+	equal('…and stays Starred', await inBox('starred'), [mbIn.id]);
+	equal(
+		'the Inbox unread count drops with it',
+		(await mailboxCounts(db)).inboxUnread,
+		unreadBefore - 1
+	);
+	equal(
+		'search still works inside a mailbox',
+		await inBox('archive', { query: 'mailbox@example' }),
+		[mbIn.id]
+	);
+	equal(
+		'the read filter still works inside a mailbox',
+		await inBox('archive', { filter: 'read' }),
+		[]
+	);
+
+	await touchThreadForNewMessage(db, mbIn.id, at(30));
+	check(
+		'new mail brings an archived thread back to the Inbox',
+		(await inBox('inbox')).includes(mbIn.id)
+	);
+	await archiveThreads(db, [mbIn.id]);
+	await unarchiveThreads(db, [mbIn.id]);
+	check('unarchive returns it to the Inbox', (await inBox('inbox')).includes(mbIn.id));
+
+	await archiveThreads(db, [mbIn.id]);
+	await trashThreads(db, [mbIn.id, mbSent.id]);
+	equal(
+		'Trash holds the trashed threads',
+		(await inBox('trash')).sort(),
+		[mbIn.id, mbSent.id].sort()
+	);
+	equal('a trashed thread leaves Archive', await inBox('archive'), []);
+	equal('…and Starred', await inBox('starred'), []);
+	equal('…and Sent', await inBox('sent'), []);
+	await restoreThreads(db, [mbIn.id]);
+	equal('restore returns an archived thread to the Archive', await inBox('archive'), [mbIn.id]);
+
+	await touchThreadForNewMessage(db, mbSent.id, at(31));
+	check(
+		'new mail brings a trashed thread back to the Inbox',
+		(await inBox('inbox')).includes(mbSent.id)
+	);
+	await trashThreads(db, [mbSent.id]);
+	await touchThreadForSentMessage(db, mbSent.id, at(31));
+	equal('a sent message takes its thread out of Trash', await inBox('trash'), []);
+
+	await markThreadsRead(db, [mbIn.id]);
+	equal('mark read clears the thread flag', (await getThreadById(db, mbIn.id))?.isRead, true);
+	equal('mark unread reports the thread', await markThreadsUnread(db, [mbIn.id]), 1);
+	equal('mark unread sets the thread flag', (await getThreadById(db, mbIn.id))?.isRead, false);
+	const mbInEmails = await listThreadEmails(db, mbIn.id);
+	equal(
+		'…by marking only the newest visible email unread',
+		mbInEmails.map((row) => row.isRead),
+		[true, false]
+	);
+
+	equal(
+		'delete forever refuses a thread that is not in Trash',
+		(await deleteThreadsForever(db, [mbGone.id])).deletedThreadIds,
+		[]
+	);
+	check('…and it still exists', (await getThreadById(db, mbGone.id)) !== undefined);
+	await trashThreads(db, [mbGone.id]);
+	const purged = await deleteThreadsForever(db, [mbGone.id]);
+	equal('delete forever removes a trashed thread', purged.deletedThreadIds, [mbGone.id]);
+	equal('…and hands back its R2 keys', purged.orphanedObjectKeys, [`${stamp}/purge-key`]);
+	check('the thread row is gone', (await getThreadById(db, mbGone.id)) === undefined);
+	equal(
+		'its emails are gone',
+		(await db.select().from(emails).where(eq(emails.threadId, mbGone.id))).length,
+		0
+	);
+	equal(
+		'its attachment rows are gone',
+		(await db.select().from(attachments).where(eq(attachments.id, goneAttachment.id))).length,
+		0
+	);
+	await trashThreads(db, [mbSent.id]);
+	const emptied = await deleteThreadsForever(db, 'all-trash');
+	check('empty trash removes everything in Trash', emptied.deletedThreadIds.includes(mbSent.id));
+	check('…and nothing that is not', (await getThreadById(db, mbIn.id)) !== undefined);
 } finally {
 	if (attachmentIds.length > 0) {
 		await db.delete(attachments).where(inArray(attachments.id, attachmentIds));
