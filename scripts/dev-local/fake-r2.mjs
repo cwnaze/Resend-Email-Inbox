@@ -86,6 +86,14 @@ export function createFakeR2({ dir }) {
 					'Content-Type': 'application/xml'
 				});
 
+			// Loopback Host only: a page that DNS-rebinds its own name to 127.0.0.1 sends its own
+			// Host, and must not read or overwrite objects. Loopback Origins stay allowed (the
+			// browser's presigned uploads come from the local app).
+			if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(String(req.headers.host || '')))
+				return fail(403, 'AccessDenied', 'local callers only');
+			if (origin && !isLoopbackOrigin(origin))
+				return fail(403, 'AccessDenied', 'cross-site request');
+
 			if (req.method === 'OPTIONS')
 				return send(origin && cors['Access-Control-Allow-Origin'] ? 200 : 403);
 
@@ -98,7 +106,9 @@ export function createFakeR2({ dir }) {
 			} catch {
 				return fail(400, 'InvalidURI', 'bad percent-encoding');
 			}
-			if (!bucket || !/^[a-z0-9.-]{1,63}$/.test(bucket))
+			// S3's own rule (3-63 chars, starts and ends alphanumeric, no "..") keeps "." and ".."
+			// from ever naming a folder outside the store.
+			if (!/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket) || bucket.includes('..'))
 				return fail(400, 'InvalidBucketName', 'bad bucket');
 
 			if (url.searchParams.has('cors')) {
@@ -120,6 +130,8 @@ export function createFakeR2({ dir }) {
 			}
 			if (!key) return fail(400, 'InvalidRequest', 'object key required');
 			const file = objectPath(bucket, key);
+			if (!path.resolve(file).startsWith(path.resolve(dir) + path.sep))
+				return fail(400, 'InvalidRequest', 'outside the store');
 
 			switch (req.method) {
 				case 'PUT': {
