@@ -18,6 +18,8 @@ import {
 	unarchiveThreads
 } from '$lib/server/db/thread-state';
 import { deleteFromR2 } from '$lib/server/r2';
+import { INBOX_FILTER_PARAM, parseInboxFilter } from '$lib/inbox/filter';
+import { INBOX_SEARCH_PARAM } from '$lib/inbox/search';
 import { MAX_THREAD_IDS, THREAD_ID_FIELD, THREAD_OPS, type ThreadOp } from '$lib/inbox/thread-ops';
 
 type ActionEvent = {
@@ -138,6 +140,15 @@ export function threadActions(destination: ThreadActionDestination) {
 			await requireSession(event.cookies);
 			const form = await event.request.formData();
 			if (form.get('confirm') !== 'yes') error(400, 'Emptying the trash needs confirmation');
+			// Only from the whole Trash: under a search or filter the owner sees a subset,
+			// and "Empty trash" would purge threads they never saw (the page hides it there).
+			const params = event.url.searchParams;
+			if (
+				params.get(INBOX_SEARCH_PARAM)?.trim() ||
+				parseInboxFilter(params.get(INBOX_FILTER_PARAM)) !== 'all'
+			) {
+				error(400, 'Clear the search and filter to empty the trash');
+			}
 			const result = await deleteThreadsForever(db, 'all-trash');
 			await deleteObjects(result.orphanedObjectKeys);
 			redirect(303, destination('emptyTrash', event));

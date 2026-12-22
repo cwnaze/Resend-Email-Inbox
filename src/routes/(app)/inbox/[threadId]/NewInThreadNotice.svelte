@@ -31,7 +31,10 @@
 		try {
 			await invalidateAll();
 			await tick();
-			const newest = section?.querySelector<HTMLElement>('article:last-of-type');
+			// Each article sits in its own wrapper, so `article:last-of-type` matches every one;
+			// the newest is the last article in document order.
+			const articles = section?.querySelectorAll<HTMLElement>('article');
+			const newest = articles && articles.length > 0 ? articles[articles.length - 1] : null;
 			if (newest) {
 				const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 				newest.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });

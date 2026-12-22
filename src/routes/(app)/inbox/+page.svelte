@@ -156,7 +156,9 @@
 			/>
 			<div class="flex flex-wrap items-center justify-between gap-x-3">
 				<FilterTabs current={data.filter} />
-				{#if data.mailbox === 'trash' && data.threads.length > 0}
+				<!-- Only for the whole Trash: under a search or filter the list is a subset, and the
+				     purge would reach threads the owner can't see. -->
+				{#if data.mailbox === 'trash' && data.threads.length > 0 && !data.query && data.filter === 'all'}
 					<!-- `ml-auto`: right-aligned even when it wraps under the tabs on a phone, so the
 					     right-anchored question slip opens inside the screen. -->
 					<div class="ml-auto px-2 pb-2 sm:px-4">

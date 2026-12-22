@@ -15,6 +15,7 @@ import {
 	invalidateActiveAuthCodes
 } from '$lib/server/auth/auth-codes';
 import { sendAuthCodeEmail } from '$lib/server/email/resend';
+import { getAuthSender } from '$lib/server/mail-identity';
 
 const CODE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
@@ -26,6 +27,18 @@ function generateCode(): string {
 }
 
 export const POST: RequestHandler = async () => {
+	// No sender, no code: check the deployment's identity before spending a rate-limit
+	// slot, and say what is wrong instead of a generic "could not send".
+	try {
+		getAuthSender();
+	} catch (err) {
+		console.error('login codes cannot be sent:', err);
+		return json(
+			{ error: 'This inbox is not configured yet (INBOX_EMAIL is missing). Set it and redeploy.' },
+			{ status: 503 }
+		);
+	}
+
 	const now = new Date();
 	const windowStart = new Date(now.getTime() - RATE_LIMIT_WINDOW_MS);
 
