@@ -2,6 +2,8 @@
 // Run with (from the repo root):
 //
 //   node --env-file=.env node_modules/.bin/tsx src/lib/server/r2/set-cors.mts
+// This one targets the real bucket on purpose (it applies production's CORS policy); the
+// fake R2 under `npm run dev:local` needs none.
 //
 // **This is infrastructure, not application code, and it has to have been run
 // once per bucket for attachments to work at all.** The browser uploads straight

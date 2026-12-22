@@ -2,7 +2,8 @@
 // directly against the real Cloudflare R2 bucket configured in the repo's
 // root .env. Run with (from the repo root):
 //
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/r2/verify.mts
+//   npm run dev:run -- npx tsx src/lib/server/r2/verify.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // This runs outside SvelteKit/Vite (so it can't import '$env/dynamic/private'
 // or ./index.ts directly, which pulls that in), but performs the exact same

@@ -3,7 +3,8 @@
 // Turso DB.
 //
 // Run with:
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/db/verify-inbox-list.mts
+//   npm run dev:run -- npx tsx src/lib/server/db/verify-inbox-list.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // Same shape as `src/lib/server/inbound/verify-inbound-parse.mts`: the pure half
 // runs on fixtures, the query half seeds rows into the live database (there is

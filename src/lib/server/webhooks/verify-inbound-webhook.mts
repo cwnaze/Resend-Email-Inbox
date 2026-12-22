@@ -8,8 +8,9 @@
 // (not `$env/dynamic/private`, which only resolves inside Vite/SvelteKit), so
 // run it as:
 //
-//   node --env-file=.env node_modules/.bin/tsx \
+//   npm run dev:run -- npx tsx \
 //     src/lib/server/webhooks/verify-inbound-webhook.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // with a dev server already listening on BASE_URL (override via WEBHOOK_BASE_URL).
 import { Webhook } from 'svix';

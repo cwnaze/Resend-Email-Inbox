@@ -28,9 +28,20 @@ export function webhookSecret() {
 	return fs.readFileSync(f, 'utf8').trim();
 }
 
+// What a child may inherit from the shell: the basics a process needs, and nothing that could
+// point it at a real service (NODE_OPTIONS can carry --env-file; any production variable not
+// overridden below would otherwise ride along).
+const INHERIT =
+	/^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TEMP|TMP|TERM|COLORTERM|FORCE_COLOR|NO_COLOR|LANG|LC_\w+|TZ|CI|SystemRoot|ComSpec|PATHEXT|APPDATA|LOCALAPPDATA|npm_\w+)$/;
+
 export function localEnv() {
+	const inherited = Object.fromEntries(
+		Object.entries(process.env).filter(
+			([k]) => INHERIT.test(k) && !/^npm_config_.*(token|auth)/i.test(k)
+		)
+	);
 	return {
-		...process.env,
+		...inherited,
 		// A real file URL, so a checkout path with spaces, '#' or '%' still names the right file.
 		TURSO_DATABASE_URL: pathToFileURL(dbFile).href,
 		TURSO_AUTH_TOKEN: 'local-dev',

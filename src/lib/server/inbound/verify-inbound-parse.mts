@@ -3,7 +3,8 @@
 // (US-E04).
 //
 // Run with:
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/inbound/verify-inbound-parse.mts
+//   npm run dev:run -- npx tsx src/lib/server/inbound/verify-inbound-parse.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // Two halves:
 //  - Parsing is pure, so it runs against fixtures. The `realDelivery` fixture is
