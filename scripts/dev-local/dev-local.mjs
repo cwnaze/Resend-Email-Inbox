@@ -102,11 +102,15 @@ if (!fs.existsSync(seededMarker)) {
 	fs.writeFileSync(seededMarker, new Date().toISOString());
 }
 
-const app = spawn(bin('vite'), ['dev', '--port', String(APP_PORT), '--strictPort'], {
-	cwd: root,
-	env,
-	stdio: 'inherit'
-});
+const app = spawn(
+	bin('vite'),
+	['dev', '--host', '127.0.0.1', '--port', String(APP_PORT), '--strictPort'],
+	{
+		cwd: root,
+		env,
+		stdio: 'inherit'
+	}
+);
 console.log(`
   Local inbox:  http://localhost:${APP_PORT}
   Sign in:      press "Send me a code"; the code is printed here (the seeded demo code 123456 also works once)

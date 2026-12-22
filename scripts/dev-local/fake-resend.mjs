@@ -132,6 +132,17 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 		req.on('end', async () => {
 			const raw = Buffer.concat(chunks).toString('utf8');
 			const url = new URL(req.url, 'http://127.0.0.1');
+			// Only callers on this machine, never a web page: a browser tab could otherwise inject
+			// mail through /_deliver, or (by DNS rebinding) read login codes from /_outbox. The app's
+			// server-side calls and the dev:deliver CLI send no Origin; any Host other than loopback
+			// on this port is a rebinding attempt.
+			const host = String(req.headers.host || '');
+			if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(host) || req.headers.origin)
+				return json(res, 403, {
+					statusCode: 403,
+					name: 'forbidden',
+					message: 'local callers only'
+				});
 			const p = url.pathname.split('/').filter(Boolean);
 			try {
 				if (p[0] === '_deliver' && req.method === 'POST')
@@ -149,12 +160,14 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 				}
 				if (p[0] === '_files' && req.method === 'GET' && p.length === 3) {
 					if (!p.slice(1).every((x) => /^[A-Za-z0-9_-]{1,128}$/.test(x))) return notFound(res);
+					let bytes;
 					try {
-						res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
-						return res.end(fs.readFileSync(path.join(files, p[1], p[2])));
+						bytes = fs.readFileSync(path.join(files, p[1], p[2]));
 					} catch {
 						return notFound(res);
 					}
+					res.writeHead(200, { 'Content-Type': 'application/octet-stream' });
+					return res.end(bytes);
 				}
 
 				// The Resend API surface: any bearer key is accepted (there is nothing to protect).
@@ -227,6 +240,7 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 				}
 				return notFound(res);
 			} catch (e) {
+				if (res.headersSent) return res.end();
 				return json(res, 500, { statusCode: 500, name: 'internal_error', message: e.message });
 			}
 		});

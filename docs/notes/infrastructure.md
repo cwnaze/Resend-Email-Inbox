@@ -63,3 +63,6 @@ curl -s -i -X OPTIONS "https://<account>.r2.cloudflarestorage.com/<bucket>/probe
 - `dev:local` refuses to start while any env file Vite loads in dev exists (`.env`, `.env.local`, `.env.development`, `.env.development.local`), since its possibly-real values would load alongside the fakes, unless `--allow-env` is passed.
 - The demo seed runs until it has succeeded once (`.dev/seeded`), not just while `.dev/local.db` is missing: drizzle-kit creates the file before the seed runs.
 - A fake answers 500 to any request it can't handle rather than throwing, and the launcher kills Vite on any exit, so a crash never leaves Vite holding the port.
+- Vite runs with `--host 127.0.0.1`, and the fake Resend posts webhooks there: left to bind `localhost`, Vite can listen on `::1` only and the webhook would be refused.
+- The fake Resend answers only requests with a loopback `Host` and no `Origin` (403 otherwise), so a page open in the browser can't inject mail through `/_deliver` or read login codes from `/_outbox` by DNS rebinding.
+- The app's login-code rate limit applies locally too; `-- --reset` clears it along with everything else.
