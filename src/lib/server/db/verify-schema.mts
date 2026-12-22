@@ -1,7 +1,7 @@
 // Standalone smoke-test script for US-D01 (core schema migration).
 //
 // Verifies, against the real Turso database, that:
-//   1. All six tables from tasks/prd-data-model.md exist with the expected DDL
+//   1. All tables from tasks/prd-data-model.md (plus US-M03's `drafts`) exist
 //   2. All specified indexes (including uniques) exist
 //   3. Foreign keys (emails.thread_id, attachments.email_id) are enforced
 //   4. Unique constraints (emails.message_id) are enforced
@@ -22,7 +22,16 @@ if (!url || !authToken) {
 
 const client = createClient({ url, authToken });
 
-const expectedTables = ['attachments', 'auth_codes', 'contacts', 'emails', 'sessions', 'threads'];
+// `drafts` is US-M03's additive table (compose autosave).
+const expectedTables = [
+	'attachments',
+	'auth_codes',
+	'contacts',
+	'drafts',
+	'emails',
+	'sessions',
+	'threads'
+];
 
 const tables = await client.execute(
 	"select name from sqlite_master where type='table' and name not like 'sqlite_%' and name not like '__drizzle%' order by name"
@@ -30,13 +39,16 @@ const tables = await client.execute(
 const actualTables = tables.rows.map((r) => r.name).sort();
 const tablesMatch = JSON.stringify(actualTables) === JSON.stringify(expectedTables);
 console.log(
-	tablesMatch ? 'PASS: all 6 tables present' : `FAIL: tables were ${JSON.stringify(actualTables)}`
+	tablesMatch
+		? `PASS: all ${expectedTables.length} tables present`
+		: `FAIL: tables were ${JSON.stringify(actualTables)}`
 );
 
 const expectedIndexes = [
 	'attachments_email_id_idx',
 	'auth_codes_expires_at_idx',
 	'contacts_email_unique',
+	'drafts_updated_at_idx',
 	'emails_is_read_is_deleted_idx',
 	'emails_message_id_unique',
 	'emails_thread_id_idx',
@@ -52,7 +64,7 @@ const actualIndexes = indexes.rows.map((r) => r.name).sort();
 const indexesMatch = JSON.stringify(actualIndexes) === JSON.stringify(expectedIndexes.sort());
 console.log(
 	indexesMatch
-		? 'PASS: all 9 indexes present'
+		? `PASS: all ${expectedIndexes.length} indexes present`
 		: `FAIL: indexes were ${JSON.stringify(actualIndexes)}`
 );
 

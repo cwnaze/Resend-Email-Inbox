@@ -30,15 +30,34 @@
 		mailboxSearch,
 		parseMailbox
 	} from '$lib/inbox/mailbox';
+	// Compose's one-shot notice after a send or discard (US-M03), shown through the shared toast.
+	import SentToast from './compose/SentToast.svelte';
+	import type { LayoutData } from './$types';
 
-	let { children, data } = $props();
+	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
+
+	let nav = $state<HTMLElement | null>(null);
+	// On a phone the nav may be scrolled; keep the current section in view.
+	// After the webfont is in: measured against the fallback face, "in view" is wrong.
+	$effect(() => {
+		void section;
+		const current = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+		if (!nav || !current) return;
+		const strip = nav;
+		void document.fonts.ready.then(() => {
+			const overshoot = current.offsetLeft + current.offsetWidth - strip.clientWidth;
+			strip.scrollLeft = Math.max(0, overshoot + 14);
+		});
+	});
 
 	const section = $derived(
 		page.url.pathname.startsWith('/contacts')
 			? 'contacts'
-			: page.url.pathname.startsWith('/compose')
-				? 'compose'
-				: 'mail'
+			: page.url.pathname.startsWith('/drafts')
+				? 'drafts'
+				: page.url.pathname.startsWith('/compose')
+					? 'compose'
+					: 'mail'
 	);
 
 	// The thread page carries `?box=` too, so a thread keeps its mailbox bracketed.
@@ -67,7 +86,15 @@
 			<span class="sr-only sm:not-sr-only">inbox</span>
 		</a>
 
-		<nav aria-label="Sections" class="flex items-center">
+		<!--
+			On a phone the sections can outgrow the band, so the nav is the one part that gives: it shrinks and scrolls sideways under the mark rather than
+			pushing Compose and Log out off the screen. Never wraps — the band is one line.
+		-->
+		<nav
+			bind:this={nav}
+			aria-label="Sections"
+			class="nav relative flex min-w-0 items-center overflow-x-auto"
+		>
 			<a
 				href={resolve('/(app)/contacts')}
 				aria-current={section === 'contacts' ? 'page' : undefined}
@@ -120,6 +147,22 @@
 						>{inboxUnread}<span class="sr-only"> unread</span></span
 					>{/if}
 			</a>
+			{#if mailbox === 'sent'}
+				<!--
+					Drafts (US-M03) sits with the mailboxes, after Sent, with how many are waiting. The
+					count is a muted number, not a badge: a draft is the owner's own unfinished work,
+					not something new that asks for attention, so it never takes ember.
+				-->
+				<a
+					href={resolve('/(app)/drafts')}
+					aria-current={section === 'drafts' ? 'page' : undefined}
+					class="nav-link shrink-0"
+				>
+					Drafts{#if data.draftCount > 0}<span class="sr-only">,</span><span
+							class="ml-1.5 text-text-muted">{data.draftCount}</span
+						><span class="sr-only"> waiting</span>{/if}
+				</a>
+			{/if}
 		{/each}
 	</nav>
 
@@ -130,9 +173,25 @@
 	<Toaster />
 </div>
 
+<SentToast flash={data.composeFlash} />
+
 <style>
+	.nav {
+		scrollbar-width: none;
+	}
+	/* A soft right edge says "more this way" when the sections are scrolled off. */
+	@media (max-width: 639px) {
+		.nav {
+			mask-image: linear-gradient(to right, #000 calc(100% - 14px), transparent);
+		}
+	}
+	.nav::-webkit-scrollbar {
+		display: none;
+	}
 	.nav-link {
 		position: relative;
+		flex-shrink: 0;
+		white-space: nowrap;
 		padding: 0.375rem 0.625rem;
 		font-size: var(--text-xs);
 		color: var(--color-text-muted);

@@ -32,9 +32,25 @@ import {
 } from '$lib/inbox/format';
 import { prepareEmailHtml } from '$lib/server/inbox/html';
 import { validateSession } from '$lib/server/auth/session';
+import { getOutboundSender } from '$lib/server/email/resend';
+import { replyAllRecipients } from '$lib/compose/reply';
 import { mailboxCounts } from '$lib/server/db/inbox';
 import { threadActions } from '$lib/server/inbox/thread-actions';
 import { MAILBOX_PARAM, mailboxSearch, parseMailbox, type Mailbox } from '$lib/inbox/mailbox';
+
+/**
+ * The inbox's own address, for deciding whether Reply all would copy anyone
+ * (US-M03). `''` when INBOX_EMAIL is unset or malformed: the thread must still
+ * render, and the cost is a Reply all link that also lists the owner — compose
+ * refuses the send until the setting is fixed anyway.
+ */
+function ownAddress(): string {
+	try {
+		return getOutboundSender();
+	} catch {
+		return '';
+	}
+}
 
 /**
  * The list a thread was opened from (US-M01): `?box=` rides on the thread URL
@@ -96,6 +112,7 @@ export const load: PageServerLoad = async ({ params, url }) => {
 	// — see the threading notes), which is a matching key, not a human-readable
 	// title.
 	const newest = messages[messages.length - 1];
+	const own = ownAddress();
 
 	// Body rendering (US-G02): an HTML body is sanitized and has its remote images
 	// blocked here, on the server, and crosses the wire as markup for the
@@ -174,7 +191,10 @@ export const load: PageServerLoad = async ({ params, url }) => {
 				html: showFrame ? prepared!.html : null,
 				blockedImageCount: showFrame ? prepared!.blockedImageCount : 0,
 				body: showText ? text : '',
-				attachments: attachmentsByEmailId.get(message.id) ?? []
+				attachments: attachmentsByEmailId.get(message.id) ?? [],
+				// Reply all is offered only when it would differ from Reply: when there
+				// is someone besides the sender (and the owner) to copy (US-M03).
+				canReplyAll: replyAllRecipients(message, own).cc.length > 0
 			};
 		})
 	};

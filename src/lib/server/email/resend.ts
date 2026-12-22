@@ -135,6 +135,11 @@ export function getOutboundSender(): string {
 export type OutboundEmail = {
 	to: string[];
 	cc: string[];
+	/**
+	 * Blind copies (US-M03). Optional so callers that predate Bcc need not pass
+	 * one. Resend puts these on the envelope only; no recipient's copy names them.
+	 */
+	bcc?: string[];
 	subject: string;
 	/** The composed message, as typed. Plain text is the only body v1 sends. */
 	text: string;
@@ -220,6 +225,8 @@ export async function sendOutboundEmail(email: OutboundEmail): Promise<string> {
 		// An empty array is omitted rather than sent: Resend rejects `cc: []` on
 		// some paths, and "no Cc" is the absence of the field.
 		...(email.cc.length > 0 ? { cc: email.cc } : {}),
+		// Omitted when empty, for the same reason as `cc`.
+		...(email.bcc && email.bcc.length > 0 ? { bcc: email.bcc } : {}),
 		subject: email.subject,
 		// Never the empty string: Resend answers `422 Missing \`html\` or \`text\`
 		// field` for `text: ''`, and a subject-only message is a draft the compose

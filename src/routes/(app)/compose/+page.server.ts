@@ -3,7 +3,8 @@
 // Auth for the *render* is already guaranteed by `(app)/+layout.server.ts`, the
 // single session choke point for this route group, so the load deliberately has
 // no second check. The action below is a different matter — see its comment.
-import { fail } from '@sveltejs/kit';
+import { fail, redirect } from '@sveltejs/kit';
+import { resolve } from '$app/paths';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
 import { listContactsForSuggestions } from '$lib/server/db/contacts';
@@ -16,6 +17,7 @@ import {
 import {
 	forwardBody,
 	forwardSubject,
+	replyAllRecipients,
 	replyBody,
 	replyRecipients,
 	replySubject
@@ -47,6 +49,9 @@ import {
 import { parsePendingAttachments, type PendingAttachment } from '$lib/compose/attachments';
 import { storeSentEmail } from '$lib/server/outbound/store';
 import { deleteFromR2, downloadFromR2, headR2Object, uploadToR2 } from '$lib/server/r2';
+import { isDraftId, type DraftMode } from '$lib/compose/drafts';
+import { deleteDraft, getDraftById, type Draft } from '$lib/server/db/drafts';
+import { setComposeFlash } from '$lib/server/outbound/flash';
 
 /**
  * One shape for every outcome, success and failure alike.
@@ -69,19 +74,13 @@ type ComposeResult = {
 	 */
 	attachments?: PendingAttachment[];
 	errors?: ComposeValidation['errors'];
-	/** The message was handed to Resend and accepted (US-H02). */
-	sent?: boolean;
-	/** The thread the sent message landed in, so the page can link to it. */
-	threadId?: string;
 	/** A whole-form failure, as opposed to a per-field validation message. */
 	error?: string;
-	/**
-	 * Delivered, but something after the send went wrong (the row didn't store).
-	 * Reported *with* `sent: true`, never as an error — a delivered message shown
-	 * as a failure invites a second send of the same mail.
-	 */
-	warning?: string;
 };
+// A *successful* send is not in this shape at all any more (US-M03): it redirects
+// to where the owner was working and says "Sent" there, in a one-shot notice
+// (`server/outbound/flash.ts`). Every outcome that keeps the owner on this screen
+// is a failure, and every one of them echoes the draft.
 
 /**
  * How this compose screen was opened: from scratch, from Reply (US-H03), or from
@@ -93,14 +92,43 @@ type ComposeResult = {
  * `replyTo` wins — one deterministic answer beats an error page for a URL only a
  * hand-edit can produce.
  */
-type ComposeMode = 'reply' | 'forward';
+type ComposeMode = DraftMode;
 
 function composeSource(url: URL): { mode: ComposeMode; emailId: string } | null {
 	const replyTo = url.searchParams.get('replyTo');
 	if (replyTo) return { mode: 'reply', emailId: replyTo };
+	// Reply all (US-M03) is Reply with a wider pre-fill; it ranks just below it.
+	const replyAll = url.searchParams.get('replyAll');
+	if (replyAll) return { mode: 'replyAll', emailId: replyAll };
 	const forwardOf = url.searchParams.get('forwardOf');
 	if (forwardOf) return { mode: 'forward', emailId: forwardOf };
 	return null;
+}
+
+/**
+ * Which draft this screen is, and what it answers (US-M03).
+ *
+ * `?draft=<id>` rides beside `?replyTo=`/`?forwardOf=` in both the page URL and
+ * the form's action URL, for the reason the source id does. A *saved* draft's own
+ * `mode`/`source_email_id` outrank the URL: resuming from the Drafts list opens
+ * `/compose?draft=<id>` with nothing else, and the row is the one place that
+ * remembers it was a reply. A draft id whose row does not exist (never saved yet,
+ * or discarded in another tab) is still this screen's id — the next autosave
+ * writes it — and the URL's source stands.
+ */
+async function resolveCompose(url: URL): Promise<{
+	draftId: string | null;
+	saved: Draft | null;
+	source: { mode: ComposeMode; emailId: string } | null;
+}> {
+	const param = url.searchParams.get('draft');
+	const draftId = isDraftId(param) ? param : null;
+	const saved = draftId ? ((await getDraftById(db, draftId)) ?? null) : null;
+	const source =
+		saved?.mode && saved.sourceEmailId
+			? { mode: saved.mode, emailId: saved.sourceEmailId }
+			: composeSource(url);
+	return { draftId, saved, source };
 }
 
 /**
@@ -149,6 +177,7 @@ function replyDraft(parent: Email): ComposeDraft {
 		// re-addressing everyone the original copied is the one mistake in a mail
 		// client that cannot be taken back, and the Cc field is one click away.
 		cc: '',
+		bcc: '',
 		subject: replySubject(parent.subject),
 		body: replyBody({
 			sender: senderLabel(parent.fromName, parent.fromEmail),
@@ -158,6 +187,21 @@ function replyDraft(parent: Email): ComposeDraft {
 			// into the reply.
 			body: bodyPlainText(parent.bodyText, parent.bodyHtml)
 		})
+	};
+}
+
+/**
+ * The pre-filled draft for Reply all (US-M03): Reply's subject and quote, with
+ * every other recipient of the original copied (`replyAllRecipients`, which
+ * drops the owner's own address). A separate, explicit link — Reply stays
+ * Reply-to-sender-only, for the reason `replyDraft` gives.
+ */
+function replyAllDraft(parent: Email): ComposeDraft {
+	const recipients = replyAllRecipients(parent, ownAddressForReply());
+	return {
+		...replyDraft(parent),
+		to: recipients.to.join(', '),
+		cc: recipients.cc.join(', ')
 	};
 }
 
@@ -173,6 +217,7 @@ function forwardDraft(parent: Email): ComposeDraft {
 	return {
 		to: '',
 		cc: '',
+		bcc: '',
 		subject: forwardSubject(parent.subject),
 		body: forwardBody({
 			sender: senderLabel(parent.fromName, parent.fromEmail),
@@ -186,8 +231,14 @@ function forwardDraft(parent: Email): ComposeDraft {
 	};
 }
 
+function prefill(mode: ComposeMode, parent: Email): ComposeDraft {
+	if (mode === 'reply') return replyDraft(parent);
+	if (mode === 'replyAll') return replyAllDraft(parent);
+	return forwardDraft(parent);
+}
+
 export const load: PageServerLoad = async ({ url }) => {
-	const source = composeSource(url);
+	const { draftId, saved, source } = await resolveCompose(url);
 	const parent = await loadParent(source?.emailId ?? null);
 	// The files this forward will carry, for display only. The *send* re-reads
 	// them from the parent row (`loadForwardedAttachments`) — nothing here is
@@ -197,6 +248,24 @@ export const load: PageServerLoad = async ({ url }) => {
 
 	return {
 		contacts: await listContactsForSuggestions(db),
+		// Minted here when the URL has none, so the page knows its draft's id before
+		// the first autosave and every save is an idempotent upsert (US-M03).
+		draftId: draftId ?? crypto.randomUUID(),
+		// What was saved, when resuming. The page seeds from it in preference to
+		// the reply/forward pre-fill: the owner's edits outrank the template.
+		savedDraft: saved
+			? {
+					draft: {
+						to: saved.toText,
+						cc: saved.ccText,
+						bcc: saved.bccText,
+						subject: saved.subject,
+						body: saved.body
+					} satisfies ComposeDraft,
+					attachments: saved.attachments,
+					updatedAt: saved.updatedAt
+				}
+			: null,
 		// Null on the ordinary compose screen. When present the page seeds its
 		// fields from it and carries the id back on submit.
 		// `threadId` is here for the page's back-link only; the *send* re-reads what
@@ -207,7 +276,7 @@ export const load: PageServerLoad = async ({ url }) => {
 						mode: source.mode,
 						emailId: parent.id,
 						threadId: parent.threadId,
-						draft: source.mode === 'reply' ? replyDraft(parent) : forwardDraft(parent),
+						draft: prefill(source.mode, parent),
 						// `id` is the list's key: two attachments on one message can share
 						// a filename (see `inbound/attachments.ts`), so keying the rendered
 						// list by name or size would collide.
@@ -224,6 +293,14 @@ export const load: PageServerLoad = async ({ url }) => {
 				: null
 	};
 };
+
+/**
+ * Where the owner lands after leaving compose by sending or discarding: the
+ * thread a reply belongs to, or the inbox.
+ */
+function landingPath(threadId: string | null): string {
+	return threadId ? resolve('/(app)/inbox/[threadId]', { threadId }) : resolve('/(app)/inbox');
+}
 
 /** Reads one compose field out of a submitted form, tolerating its absence. */
 function field(form: FormData, name: keyof ComposeDraft | 'attachments'): string {
@@ -246,10 +323,10 @@ export const actions = {
 	 *    row, then send) has to either roll back a committed row or leave an
 	 *    `emails` row for mail that never went out, and a phantom sent message is
 	 *    the worse of the two lies. The cost is the reverse gap — delivered but
-	 *    unrecorded — which is why that case returns `sent: true` with a
-	 *    `warning` instead of an error.
+	 *    unrecorded — which is why that case still redirects as sent, with a
+	 *    `warning` in the "Sent" notice instead of an error (US-M03).
 	 *
-	 * Every path returns the draft back to the page (FR-4: "send failures must
+	 * Every failure path returns the draft back to the page (FR-4: "send failures must
 	 * never silently drop composed content"), which is what makes the retry above
 	 * a real one — the page renders from `form?.draft`, so a failed send
 	 * re-renders exactly what was typed.
@@ -276,6 +353,7 @@ export const actions = {
 		const draft: ComposeDraft = {
 			to: field(form, 'to'),
 			cc: field(form, 'cc'),
+			bcc: field(form, 'bcc'),
 			subject: field(form, 'subject'),
 			body: field(form, 'body')
 		};
@@ -303,7 +381,7 @@ export const actions = {
 		// A reply whose parent has since been deleted degrades to a new thread
 		// rather than failing the send: the message the owner wrote is still worth
 		// delivering, and inbound's subject fallback usually re-joins it anyway.
-		const source = composeSource(url);
+		const { draftId, source } = await resolveCompose(url);
 		const parent = await loadParent(source?.emailId ?? null);
 		const forwarding = parent !== null && source?.mode === 'forward';
 
@@ -396,6 +474,7 @@ export const actions = {
 			await sendOutboundEmail({
 				to: validation.to,
 				cc: validation.cc,
+				bcc: validation.bcc,
 				subject,
 				text: draft.body,
 				messageId,
@@ -421,6 +500,8 @@ export const actions = {
 
 		// Past this point the mail is out. Nothing below may report failure in a way
 		// that reads as "not sent", or the owner sends it twice.
+		let storedThreadId: string | null = null;
+		let warning: string | null = null;
 		try {
 			const { email } = await storeSentEmail(db, {
 				messageId,
@@ -439,16 +520,17 @@ export const actions = {
 				fromEmail: from,
 				toEmails: validation.to,
 				ccEmails: validation.cc,
+				bccEmails: validation.bcc,
 				subject,
 				bodyText: draft.body
 			});
+			storedThreadId = email.threadId;
 
 			// Deliberately outside `storeSentEmail`'s transaction and after it: this
 			// is R2 work, and an upload cannot be rolled back by a database rollback.
 			// Best-effort, per `storeOutboundAttachments` — the mail is already out,
 			// so a failed copy costs the owner's own record of a file the recipient
 			// already has, and it must not turn a delivered message into an error.
-			let warning: string | undefined;
 			let failedSources: string[] = [];
 			if (outboundAttachments.length > 0) {
 				const { failed } = await storeOutboundAttachments(db, email.id, outboundAttachments, {
@@ -478,15 +560,74 @@ export const actions = {
 					.filter((key) => !failedSources.includes(pendingUploadId(key))),
 				deleteFromR2
 			);
-
-			return { draft, sent: true, threadId: email.threadId, warning } satisfies ComposeResult;
 		} catch (error) {
 			console.error('compose send stored no row:', messageId, error);
-			return {
-				draft,
-				sent: true,
-				warning: 'Delivered, but this copy could not be saved to your inbox.'
-			} satisfies ComposeResult;
+			warning = 'Delivered, but this copy could not be saved to your inbox.';
 		}
+
+		// The draft has become a sent message (US-M03), whatever happened to the
+		// stored copy: the mail is out, and a draft left behind is one click from
+		// sending it twice. Only the row goes — its pending files were the ones just
+		// sent, and the sweep above already handled them (or deliberately kept them).
+		if (draftId) {
+			try {
+				await deleteDraft(db, draftId);
+			} catch (error) {
+				console.error('sent, but the draft row could not be removed:', draftId, error);
+			}
+		}
+
+		// A successful send leaves the compose screen (US-M03): back to the thread a
+		// reply joined, or to the inbox for a new message or a forward, with a
+		// one-shot "Sent" notice there. Staying here with a cleared form was a dead
+		// end whose only obvious gesture was to write the same mail again.
+		setComposeFlash(cookies, { kind: 'sent', threadId: storedThreadId, warning });
+		redirect(303, landingPath(forwarding ? null : (parent?.threadId ?? null)));
+	},
+
+	/**
+	 * Discards this screen's draft (US-M03): deletes the row and sweeps the files
+	 * it was holding in `outbound/pending/`. The page asks for confirmation before
+	 * it submits; this is the deliberate, irreversible half.
+	 *
+	 * The files swept are the saved row's **and** the submitted form's: the form
+	 * may hold a file picked since the last autosave, and the row may hold one the
+	 * form no longer lists. Both lists only ever contain keys under the pending
+	 * prefix (`parsePendingAttachments`), so this can never reach a sent
+	 * message's own copy.
+	 *
+	 * **Validates the session itself**, before deleting anything — see the cross-
+	 * cutting rule in CLAUDE.md.
+	 */
+	discard: async ({ cookies, request, url }) => {
+		const form = await request.formData();
+		const session = await validateSession(db, cookies);
+		// Echoes what was on screen, in the one result shape the page reads.
+		if (!session)
+			return fail(401, {
+				draft: {
+					to: field(form, 'to'),
+					cc: field(form, 'cc'),
+					bcc: field(form, 'bcc'),
+					subject: field(form, 'subject'),
+					body: field(form, 'body')
+				},
+				attachments: parsePendingAttachments(field(form, 'attachments')),
+				error: 'Not authenticated.'
+			} satisfies ComposeResult);
+
+		const { draftId, source } = await resolveCompose(url);
+		const keys = new Set(
+			parsePendingAttachments(field(form, 'attachments')).map((attachment) => attachment.key)
+		);
+		if (draftId) {
+			const removed = await deleteDraft(db, draftId);
+			for (const attachment of removed?.attachments ?? []) keys.add(attachment.key);
+		}
+		await discardPendingAttachments([...keys], deleteFromR2);
+
+		const parent = source && source.mode !== 'forward' ? await loadParent(source.emailId) : null;
+		setComposeFlash(cookies, { kind: 'discarded', threadId: null, warning: null });
+		redirect(303, landingPath(parent?.threadId ?? null));
 	}
 } satisfies Actions;
