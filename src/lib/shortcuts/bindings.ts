@@ -17,7 +17,8 @@ import { tick } from 'svelte';
 import { toast } from '$lib/components/toast.svelte';
 import { mailboxLabel, mailboxSearch, type Mailbox } from '$lib/inbox/mailbox';
 import { announceThreadOp, postThreadOp } from '$lib/inbox/thread-action-client';
-import type { ThreadOp } from '$lib/inbox/thread-ops';
+import { threadsChangedBy, type ThreadOp } from '$lib/inbox/thread-ops';
+import { threadSelection } from '$lib/inbox/selection.svelte';
 import {
 	cursorRow,
 	listRows,
@@ -79,7 +80,12 @@ function targetIds(): string[] {
 	return row ? [row.id] : [];
 }
 
-async function listOp(op: ThreadOp, ids: string[]): Promise<void> {
+async function listOp(op: ThreadOp, requested: string[]): Promise<void> {
+	// Narrow to the threads the op would change, as the selection toolbar does, so the Undo
+	// toast reverses only those (marking read a half-read selection must not make the
+	// already-read half unread on Undo). Rows the list doesn't know pass through as is.
+	const known = threadSelection.rows.filter((t) => requested.includes(t.id));
+	const ids = known.length === requested.length ? threadsChangedBy(op, known) : requested;
 	if (ids.length === 0) return;
 	if (await postThreadOp(op, ids)) {
 		announceThreadOp(op, ids);

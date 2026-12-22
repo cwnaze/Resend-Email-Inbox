@@ -1798,6 +1798,44 @@ try {
 		'pulse: the marker moves with new thread activity',
 		(await mailPulse(db, { threadId: mbIn.id })).marker !== pulse.marker
 	);
+	// The cursor survives Delete forever (review of US-M08): the newest inbound email is
+	// purged, then mail arrives. With a rowid cursor SQLite reused the purged row's rowid and
+	// the arrival compared equal to the old cursor.
+	{
+		const base = Date.now() + 120_000;
+		const mk = async (id: string, at: number, trashed: boolean) => {
+			await db.insert(threads).values({
+				id,
+				subject: `pulse-cursor ${id}`,
+				lastMessageAt: new Date(at),
+				trashedAt: trashed ? new Date(at) : null
+			});
+			threadIds.push(id);
+			await db.insert(emails).values({
+				id: `${id}-e`,
+				threadId: id,
+				messageId: `<${id}@pulse.example>`,
+				direction: 'inbound',
+				fromEmail: 'pulse@example.org',
+				toEmails: ['owner@example.com'],
+				subject: 'pulse',
+				receivedAt: new Date(at),
+				createdAt: new Date(at)
+			});
+		};
+		const doomed = `pulse-doomed-${crypto.randomUUID()}`;
+		await mk(doomed, base, true);
+		const before = (await mailPulse(db)).cursor;
+		await deleteThreadsForever(db, [doomed]);
+		const next = `pulse-next-${crypto.randomUUID()}`;
+		await mk(next, base + 1, false);
+		equal(
+			'pulse: mail arriving after the newest email was deleted forever still counts as new',
+			(await mailPulse(db, { since: before })).newCount,
+			1
+		);
+		await db.delete(emails).where(eq(emails.threadId, next));
+	}
 	equal(
 		'pulse helpers: since parses digits only',
 		[parsePulseSince('12'), parsePulseSince('-1'), parsePulseSince('x')],

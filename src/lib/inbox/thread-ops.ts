@@ -23,8 +23,11 @@ export type ThreadOp = (typeof THREAD_OPS)[number];
 /** The form field every thread action reads its ids from (repeatable). */
 export const THREAD_ID_FIELD = 'threadId';
 
-/** More than this in one POST is refused: a bulk action is one screen of rows, not the mailbox. */
-export const MAX_THREAD_IDS = 500;
+/**
+ * More than this in one POST is refused. It must be at least the most rows the list can hold
+ * (`INBOX_MAX_LOADED` in server/db/inbox.ts, 1000), since select-all covers every loaded row.
+ */
+export const MAX_THREAD_IDS = 1000;
 
 /**
  * The op that undoes `op`, or null when there is nothing to undo to.
@@ -136,12 +139,19 @@ export function threadOpLabel(op: ThreadOp): string {
  * Narrows `ids` to the threads `op` would actually change, given what the list
  * knows of each (US-M06). Starring a selection that is half starred sends only
  * the unstarred half, so the batch's Undo unstars exactly those and leaves the
- * ones that were starred before alone. Ops whose effect the list can't see
- * (archive state is not on a row) pass every id through.
+ * ones that were starred before alone; archiving a selection that is partly
+ * archived already (possible in Starred or a search) sends only the rest, so Undo
+ * doesn't move the others into the Inbox. `deleteForever` passes every id through.
  */
 export function threadsChangedBy(
 	op: ThreadOp,
-	threads: { id: string; isRead: boolean; isStarred: boolean }[]
+	threads: {
+		id: string;
+		isRead: boolean;
+		isStarred: boolean;
+		isArchived: boolean;
+		isTrashed: boolean;
+	}[]
 ): string[] {
 	switch (op) {
 		case 'star':
@@ -152,6 +162,14 @@ export function threadsChangedBy(
 			return threads.filter((t) => !t.isRead).map((t) => t.id);
 		case 'markUnread':
 			return threads.filter((t) => t.isRead).map((t) => t.id);
+		case 'archive':
+			return threads.filter((t) => !t.isArchived).map((t) => t.id);
+		case 'unarchive':
+			return threads.filter((t) => t.isArchived).map((t) => t.id);
+		case 'trash':
+			return threads.filter((t) => !t.isTrashed).map((t) => t.id);
+		case 'restore':
+			return threads.filter((t) => t.isTrashed).map((t) => t.id);
 		default:
 			return threads.map((t) => t.id);
 	}

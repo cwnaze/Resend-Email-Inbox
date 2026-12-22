@@ -37,7 +37,13 @@ import { THREAD_ID_FIELD, threadsChangedBy, type ThreadOp } from './thread-ops';
 export const SELECTION_FORM_ID = 'thread-selection';
 
 /** What the selection needs to know of a row: its id and the state ops narrow on. */
-export type SelectableThread = { id: string; isRead: boolean; isStarred: boolean };
+export type SelectableThread = {
+	id: string;
+	isRead: boolean;
+	isStarred: boolean;
+	isArchived: boolean;
+	isTrashed: boolean;
+};
 
 class ThreadSelection {
 	/** The rows on screen, in list order. Set by `sync`. */

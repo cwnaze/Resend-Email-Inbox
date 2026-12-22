@@ -50,7 +50,13 @@
 
 	$effect(() => {
 		threadSelection.sync(
-			threads.map(({ id, isRead, isStarred }) => ({ id, isRead, isStarred })),
+			threads.map(({ id, isRead, isStarred, isArchived, isTrashed }) => ({
+				id,
+				isRead,
+				isStarred,
+				isArchived,
+				isTrashed
+			})),
 			view
 		);
 	});

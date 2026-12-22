@@ -29,11 +29,15 @@ type PulseRow = {
  * - `inboxUnread` is the shell's count, built from the **same** `mailboxCondition`
  *   and visible-email rule as `mailboxCounts`, so the badge, the title, the
  *   favicon and the nav can't disagree (the verify script checks they match).
- * - `cursor` is the `rowid` of the newest visible **inbound** email. `rowid`
- *   rises with every insert, so "newer than what the tab last saw" is
- *   `rowid > since`, a range read on the table's own key, with no index on
- *   `created_at` needed and no trust in the sender's `Date:` header. `since`
- *   absent (a tab's first poll) answers `newCount: 0`: the baseline.
+ * - `cursor` is the `created_at` (server insert time, ms) of the newest visible
+ *   **inbound** email, so "newer than what the tab last saw" is
+ *   `created_at > since`, with no trust in the sender's `Date:` header. Not
+ *   `rowid`: `emails` has no AUTOINCREMENT, so SQLite reuses the highest rowid
+ *   once that row is deleted (Delete forever, Empty trash), and the next arrival
+ *   would compare equal to an old cursor and go unannounced. Two arrivals in the
+ *   same millisecond can still share a cursor; the list itself refreshes anyway,
+ *   because `marker` follows `last_message_at`. `since` absent (a tab's first
+ *   poll) answers `newCount: 0`: the baseline.
  * - `threadVisible` is the visible message count of `threadId` (the thread the
  *   tab has open), for the "new message in this conversation" notice.
  * - `marker` changes whenever any of those, or the newest activity on any
@@ -67,15 +71,15 @@ export async function mailPulse(
 			(${unread}) as inbox_unread,
 			(select max(last_message_at) from threads) as last_activity,
 			(select count(*) from emails
-				where rowid > ${since} and direction = 'inbound' and is_deleted = 0) as new_count,
+				where created_at > ${since} and direction = 'inbound' and is_deleted = 0) as new_count,
 			(select count(*) from emails
 				where thread_id = ${threadId} and is_deleted = 0) as thread_visible,
 			l.rid as rid, l.thread_id as thread_id, l.from_name as from_name, l.from_email as from_email
 		from (select 1) as one
 		left join (
-			select rowid as rid, thread_id, from_name, from_email from emails
+			select created_at as rid, thread_id, from_name, from_email from emails
 			where direction = 'inbound' and is_deleted = 0
-			order by rowid desc limit 1
+			order by created_at desc, rowid desc limit 1
 		) as l on 1 = 1
 	`);
 

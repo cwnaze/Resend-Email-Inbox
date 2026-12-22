@@ -24,6 +24,9 @@ export type InboxThreadRow = {
 	lastMessageAt: Date;
 	isRead: boolean;
 	isStarred: boolean;
+	/** Mailbox state, so a batch's Undo touches only threads the batch changed (US-M06). */
+	isArchived: boolean;
+	isTrashed: boolean;
 	latestEmailId: string;
 	/** The latest email's own subject, i.e. the sender's original wording. */
 	subject: string;
@@ -312,6 +315,8 @@ export async function listInboxThreads(
 			lastMessageAt: threads.lastMessageAt,
 			isRead: threads.isRead,
 			isStarred: threads.isStarred,
+			isArchived: sql<boolean>`${threads.archivedAt} is not null`.mapWith(Boolean),
+			isTrashed: sql<boolean>`${threads.trashedAt} is not null`.mapWith(Boolean),
 			latestEmailId: emails.id,
 			subject: emails.subject,
 			fromEmail: emails.fromEmail,

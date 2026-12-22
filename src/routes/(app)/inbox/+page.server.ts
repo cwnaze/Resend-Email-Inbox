@@ -92,6 +92,8 @@ export const load: PageServerLoad = async ({ url }) => {
 				messageCount: row.messageCount,
 				isRead: row.isRead,
 				isStarred: row.isStarred,
+				isArchived: row.isArchived,
+				isTrashed: row.isTrashed,
 				lastMessageAt: row.lastMessageAt
 			};
 		})

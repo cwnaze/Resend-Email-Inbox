@@ -170,6 +170,10 @@ export function replyAllRecipients(
 ): { to: string[]; cc: string[] } {
 	const to = replyRecipients(original, ownAddress);
 	const own = ownAddress.trim().toLowerCase();
+	// Any address on the inbox's own domain lands back in this inbox (the domain's MX
+	// is Resend's), so copying one, e.g. the `sales@` the mail was sent to, would only
+	// mail the owner a copy of their own reply. Unknown domain (no own address): no-op.
+	const ownDomain = domainOf(own);
 	const seen = new Set<string>([own, ...to]);
 	const candidates =
 		original.direction === 'outbound'
@@ -179,10 +183,17 @@ export function replyAllRecipients(
 	for (const candidate of candidates) {
 		const normalized = candidate.trim().toLowerCase();
 		if (normalized === '' || seen.has(normalized)) continue;
+		if (ownDomain !== '' && domainOf(normalized) === ownDomain) continue;
 		seen.add(normalized);
 		cc.push(normalized);
 	}
 	return { to, cc };
+}
+
+/** The part after the last `@`, without a trailing `>`; `''` when there is none. */
+function domainOf(address: string): string {
+	const at = address.lastIndexOf('@');
+	return at === -1 ? '' : address.slice(at + 1).replace(/>$/, '');
 }
 
 /**

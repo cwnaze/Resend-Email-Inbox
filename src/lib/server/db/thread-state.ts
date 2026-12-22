@@ -174,47 +174,50 @@ export async function deleteThreadsForever(
 	}
 
 	return db.transaction(async (tx) => {
-		const targets = await tx
-			.select({ id: threads.id })
-			.from(threads)
-			.where(
-				and(
-					isNotNull(threads.trashedAt),
-					threadIds === 'all-trash' ? undefined : inArray(threads.id, threadIds)
-				)
-			);
-		const ids = targets.map((row) => row.id);
-		if (ids.length === 0) return { deletedThreadIds: [], orphanedObjectKeys: [] };
+		// Subqueries, not id lists: an emptied Trash can hold more emails than SQLite binds
+		// in one statement, so nothing here scales its parameter count with the mail. The
+		// only bound ids are the caller's own (at most MAX_THREAD_IDS).
+		const targets = () =>
+			tx
+				.select({ id: threads.id })
+				.from(threads)
+				.where(
+					and(
+						isNotNull(threads.trashedAt),
+						threadIds === 'all-trash' ? undefined : inArray(threads.id, threadIds)
+					)
+				);
+		const targetEmails = () =>
+			tx.select({ id: emails.id }).from(emails).where(inArray(emails.threadId, targets()));
 
-		const emailRows = await tx
-			.select({ id: emails.id })
-			.from(emails)
-			.where(inArray(emails.threadId, ids));
-		const emailIds = emailRows.map((row) => row.id);
-
-		let keys: string[] = [];
-		if (emailIds.length > 0) {
-			const removed = await tx
-				.delete(attachments)
-				.where(inArray(attachments.emailId, emailIds))
-				.returning({ key: attachments.r2ObjectKey });
-			keys = [...new Set(removed.map((row) => row.key))];
-			await tx.delete(emails).where(inArray(emails.id, emailIds));
-		}
-		await tx.delete(threads).where(inArray(threads.id, ids));
+		const removed = await tx
+			.delete(attachments)
+			.where(inArray(attachments.emailId, targetEmails()))
+			.returning({ key: attachments.r2ObjectKey });
+		const keys = [...new Set(removed.map((row) => row.key))];
+		await tx.delete(emails).where(inArray(emails.threadId, targets()));
+		const deleted = await tx
+			.delete(threads)
+			.where(inArray(threads.id, targets()))
+			.returning({ id: threads.id });
+		const ids = deleted.map((row) => row.id);
 
 		// Keys are minted per attachment row today, but an object another row
-		// still names must survive the purge — check rather than assume.
-		let orphanedObjectKeys = keys;
-		if (keys.length > 0) {
+		// still names must survive the purge — check rather than assume, in
+		// batches so a large purge stays under the bound-variable limit.
+		const used = new Set<string>();
+		for (let i = 0; i < keys.length; i += KEY_BATCH) {
 			const stillUsed = await tx
 				.select({ key: attachments.r2ObjectKey })
 				.from(attachments)
-				.where(inArray(attachments.r2ObjectKey, keys));
-			const used = new Set(stillUsed.map((row) => row.key));
-			orphanedObjectKeys = keys.filter((key) => !used.has(key));
+				.where(inArray(attachments.r2ObjectKey, keys.slice(i, i + KEY_BATCH)));
+			for (const row of stillUsed) used.add(row.key);
 		}
+		const orphanedObjectKeys = keys.filter((key) => !used.has(key));
 
 		return { deletedThreadIds: ids, orphanedObjectKeys };
 	});
 }
+
+/** Keys checked per statement when a purge re-checks which objects are still referenced. */
+const KEY_BATCH = 500;
