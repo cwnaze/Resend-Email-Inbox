@@ -30,6 +30,7 @@
 	import SearchBox from './SearchBox.svelte';
 	import LoadMore from './LoadMore.svelte';
 	import ConfirmAction from './ConfirmAction.svelte';
+	import SelectionBar from './SelectionBar.svelte'; // US-M06: select-all + selection toolbar
 	import { mailboxEmptyCopy, mailboxHeadingSplit, mailboxLabel } from '$lib/inbox/mailbox';
 	import { threadActionSearch } from '$lib/inbox/thread-ops';
 	import { parseInboxSearch } from '$lib/inbox/search';
@@ -143,6 +144,9 @@
 				<EmptyState message={emptyCopy.message} subCopy={emptyCopy.subCopy} />
 			</div>
 		{:else}
+			<!-- US-M06: the list header / selection toolbar. A direct child of this section, which
+			     its CSS relies on (it shows the toolbar by `:has()` on the rows' checked boxes). -->
+			<SelectionBar threads={data.threads} mailbox={data.mailbox} />
 			<ul class="flex flex-col">
 				{#each data.threads as thread (thread.id)}
 					<li>

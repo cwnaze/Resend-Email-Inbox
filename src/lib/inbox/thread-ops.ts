@@ -93,3 +93,66 @@ export function threadActionSearch(op: ThreadOp | 'emptyTrash', current: URLSear
 	const tail = rest.toString();
 	return `?/${op}${tail === '' ? '' : `&${tail}`}`;
 }
+
+/**
+ * Which "move" ops a list offers in `mailbox` (US-M06), for the row's hover
+ * actions and the selection toolbar: Archive becomes Move to Inbox in the
+ * Archive, and Trash becomes Restore in Trash (where Archive is not offered:
+ * archiving a trashed thread changes nothing the owner can see, since Trash
+ * wins). Takes the mailbox as a plain string so this module stays free of
+ * imports.
+ */
+export function moveThreadOps(mailbox: string): { archive: ThreadOp | null; trash: ThreadOp } {
+	if (mailbox === 'trash') return { archive: null, trash: 'restore' };
+	if (mailbox === 'archive') return { archive: 'unarchive', trash: 'trash' };
+	return { archive: 'archive', trash: 'trash' };
+}
+
+/** The button word for `op` in the selection toolbar and the row actions. */
+export function threadOpLabel(op: ThreadOp): string {
+	switch (op) {
+		case 'star':
+			return 'Star';
+		case 'unstar':
+			return 'Unstar';
+		case 'archive':
+			return 'Archive';
+		case 'unarchive':
+			return 'Move to Inbox';
+		case 'trash':
+			return 'Trash';
+		case 'restore':
+			return 'Restore';
+		case 'markRead':
+			return 'Mark read';
+		case 'markUnread':
+			return 'Mark unread';
+		case 'deleteForever':
+			return 'Delete forever';
+	}
+}
+
+/**
+ * Narrows `ids` to the threads `op` would actually change, given what the list
+ * knows of each (US-M06). Starring a selection that is half starred sends only
+ * the unstarred half, so the batch's Undo unstars exactly those and leaves the
+ * ones that were starred before alone. Ops whose effect the list can't see
+ * (archive state is not on a row) pass every id through.
+ */
+export function threadsChangedBy(
+	op: ThreadOp,
+	threads: { id: string; isRead: boolean; isStarred: boolean }[]
+): string[] {
+	switch (op) {
+		case 'star':
+			return threads.filter((t) => !t.isStarred).map((t) => t.id);
+		case 'unstar':
+			return threads.filter((t) => t.isStarred).map((t) => t.id);
+		case 'markRead':
+			return threads.filter((t) => !t.isRead).map((t) => t.id);
+		case 'markUnread':
+			return threads.filter((t) => t.isRead).map((t) => t.id);
+		default:
+			return threads.map((t) => t.id);
+	}
+}

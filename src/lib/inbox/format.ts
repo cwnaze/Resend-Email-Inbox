@@ -194,6 +194,17 @@ export function addressListLabel(addresses: string[] | null | undefined): string
 }
 
 /**
+ * The "To:" line a list row shows for mail the owner sent (US-M06), in place of
+ * the owner's own name as the sender: the first recipient, plus how many more.
+ * `''` when there is no usable address.
+ */
+export function recipientLabel(addresses: string[] | null | undefined): string {
+	const list = (addresses ?? []).map((address) => address.trim()).filter((a) => a !== '');
+	if (list.length === 0) return '';
+	return list.length === 1 ? list[0] : `${list[0]} +${list.length - 1}`;
+}
+
+/**
  * The full timestamp for a message header (US-G01) — unlike the list's
  * `relativeTime`, a thread being read is exactly where the reader wants the
  * actual date and time.

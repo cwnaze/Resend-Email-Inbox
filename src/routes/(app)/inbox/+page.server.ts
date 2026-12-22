@@ -13,7 +13,7 @@ import {
 	countInboxThreads,
 	listInboxThreads
 } from '$lib/server/db/inbox';
-import { bodyPlainText, bodySnippet, senderLabel } from '$lib/inbox/format';
+import { bodyPlainText, bodySnippet, recipientLabel, senderLabel } from '$lib/inbox/format';
 import { INBOX_FILTER_PARAM, parseInboxFilter } from '$lib/inbox/filter';
 import {
 	INBOX_SEARCH_PARAM,
@@ -77,6 +77,9 @@ export const load: PageServerLoad = async ({ url }) => {
 				subject: row.subject,
 				sender: senderLabel(row.fromName, row.fromEmail),
 				senderEmail: row.fromEmail,
+				// Mail the owner sent shows who it went to, not the owner (US-M06).
+				recipient: row.direction === 'outbound' ? recipientLabel(row.toEmails) : '',
+				recipients: row.direction === 'outbound' ? row.toEmails.join(', ') : '',
 				snippet:
 					snippetTerms.length === 0
 						? snippet
