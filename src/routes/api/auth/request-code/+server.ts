@@ -34,7 +34,8 @@ export const POST: RequestHandler = async () => {
 	} catch (err) {
 		console.error('login codes cannot be sent:', err);
 		return json(
-			{ error: 'This inbox is not configured yet (INBOX_EMAIL is missing). Set it and redeploy.' },
+			// The detail (which setting) stays in the server log above, not in a public answer.
+			{ error: 'Login is unavailable right now. The server log says why.' },
 			{ status: 503 }
 		);
 	}

@@ -56,7 +56,14 @@ export const load: PageServerLoad = async ({ url }) => {
 	// so Select all always fits, and the next Load more's head query (limited to the
 	// cap) returns every row already on screen. Rows past the cap mean "capped".
 	const capped = head.length + tail.length > INBOX_MAX_LOADED;
-	const rows = [...head, ...tail.slice(0, INBOX_PAGE_SIZE)].slice(0, INBOX_MAX_LOADED);
+	// Head and tail are separate reads, so mail arriving between them can move a thread from
+	// the tail's range into the head's: keep the head's copy, or the keyed list would get a
+	// duplicate id (Svelte throws) and the thread would show twice.
+	const inHead = new Set(head.map((row) => row.threadId));
+	const rows = [
+		...head,
+		...tail.slice(0, INBOX_PAGE_SIZE).filter((row) => !inHead.has(row.threadId))
+	].slice(0, INBOX_MAX_LOADED);
 	const hasMore = !capped && tail.length > INBOX_PAGE_SIZE;
 
 	const search = parseInboxSearch(query);
