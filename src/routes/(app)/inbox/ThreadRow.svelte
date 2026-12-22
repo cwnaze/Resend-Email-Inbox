@@ -56,8 +56,6 @@
 			messageCount: number;
 			isRead: boolean;
 			isStarred: boolean;
-			isArchived: boolean;
-			isTrashed: boolean;
 			lastMessageAt: Date;
 		};
 		/** The mailbox the list shows; rides on the thread link so Back returns here (US-M01). */
