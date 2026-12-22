@@ -55,7 +55,7 @@ curl -s -i -X OPTIONS "https://<account>.r2.cloudflarestorage.com/<bucket>/probe
 
 `npm run dev:local` (`scripts/dev-local/dev-local.mjs`) runs the app against stand-ins, all on loopback, all state under `.dev/` (gitignored; `-- --reset` starts over):
 
-- **Database:** `TURSO_DATABASE_URL=file:.dev/local.db` (libSQL accepts a file URL; the token check just needs a non-empty value). `drizzle-kit push --force` on every start; `seed-f03-demo.mts` once, on a fresh file.
+- **Database:** `TURSO_DATABASE_URL` is `pathToFileURL(.dev/local.db)` (a real file URL, so a checkout path with spaces or `#` still works) (libSQL accepts a file URL; the token check just needs a non-empty value). `drizzle-kit push --force` on every start; `seed-f03-demo.mts` once, on a fresh file.
 - **R2:** `scripts/dev-local/fake-r2.mjs`, reached through `R2_ENDPOINT`. `src/lib/server/r2/endpoint.ts` (pure, relative-importable) is the **one** place the S3 endpoint is built, for the app, the seeder, `set-cors.mts` and `verify.mts`. It honours `R2_ENDPOINT` **only for loopback http(s)** and throws on anything else, because the request carries the R2 credentials; unset, it is Cloudflare R2 exactly as before. The fake does **not** check signatures or expiry, and answers CORS for any loopback origin in place of the bucket policy, so a signing or CORS bug still only shows against real R2 (`r2/verify.mts` with real credentials).
 - **Resend:** `scripts/dev-local/fake-resend.mjs`, reached through `RESEND_BASE_URL` (read by the SDK itself; no app code involved). `POST /emails` is recorded in `.dev/resend/outbox.jsonl`, never sent, and a login code is printed to the terminal. `npm run dev:deliver -- --from … --subject … --text … [--attach f] [--in-reply-to <id>]` stores a message the way `emails.receiving.get` returns it and POSTs a Svix-signed `email.received` webhook to the app, so inbound runs the real verify → fetch → store → attachment path.
 - **Webhook secret:** generated once into `.dev/webhook-secret`.
@@ -64,6 +64,6 @@ curl -s -i -X OPTIONS "https://<account>.r2.cloudflarestorage.com/<bucket>/probe
 - The demo seed runs until it has succeeded once (`.dev/seeded`), not just while `.dev/local.db` is missing: drizzle-kit creates the file before the seed runs.
 - A fake answers 500 to any request it can't handle rather than throwing, and the launcher kills Vite on any exit, so a crash never leaves Vite holding the port.
 - Vite runs with `--host 127.0.0.1`, and the fake Resend posts webhooks there: left to bind `localhost`, Vite can listen on `::1` only and the webhook would be refused.
-- The fake R2 answers only a loopback `Host`, and a loopback `Origin` when there is one (browser uploads come from the local app); bucket names follow S3's rule and no path can leave `.dev/r2`.
+- The fake R2 answers only a loopback `Host`, and, when an `Origin` is sent, only the local app's own (`http://localhost|127.0.0.1:<APP_PORT>`; browser uploads come from there); bucket names follow S3's rule and no path can leave `.dev/r2`.
 - The fake Resend answers only requests with a loopback `Host` and no `Origin` (403 otherwise), so a page open in the browser can't inject mail through `/_deliver` or read login codes from `/_outbox` by DNS rebinding.
 - The app's login-code rate limit applies locally too; `-- --reset` clears it along with everything else.

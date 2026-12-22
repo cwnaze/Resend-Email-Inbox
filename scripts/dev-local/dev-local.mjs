@@ -15,7 +15,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createFakeR2 } from './fake-r2.mjs';
 import { createFakeResend } from './fake-resend.mjs';
 
@@ -54,7 +54,8 @@ const dbFile = path.join(dev, 'local.db');
 const seededMarker = path.join(dev, 'seeded');
 const env = {
 	...process.env,
-	TURSO_DATABASE_URL: `file:${dbFile}`,
+	// A real file URL, so a checkout path with spaces, '#' or '%' still names the right file.
+	TURSO_DATABASE_URL: pathToFileURL(dbFile).href,
 	TURSO_AUTH_TOKEN: 'local-dev',
 	R2_ACCOUNT_ID: 'local-dev',
 	R2_ACCESS_KEY_ID: 'local-dev',
@@ -87,7 +88,7 @@ const run = (cmd, argv, label) =>
 	});
 
 // The fakes run in this process, so they stop when it does.
-const r2 = createFakeR2({ dir: path.join(dev, 'r2') });
+const r2 = createFakeR2({ dir: path.join(dev, 'r2'), appPort: APP_PORT });
 const resend = createFakeResend({
 	dir: path.join(dev, 'resend'),
 	appUrl: `http://127.0.0.1:${APP_PORT}`,

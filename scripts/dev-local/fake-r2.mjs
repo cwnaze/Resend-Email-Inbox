@@ -8,7 +8,7 @@
 // does NOT check signatures or expiry, so a signing bug only shows up against real
 // R2 (`npx tsx src/lib/server/r2/verify.mts` with real credentials). GET honours
 // response-content-disposition / response-content-type like R2 does. Browser
-// requests from loopback origins get CORS headers, standing in for the bucket's
+// requests from the local app's origin get CORS headers, standing in for the bucket's
 // hand-applied CORS policy (docs/notes/infrastructure.md).
 //
 // Objects live in .dev/r2/<bucket>/<sha256(key)>.bin with a .json sidecar holding the key.
@@ -20,9 +20,16 @@ import crypto from 'node:crypto';
 
 const xml = (code, message) =>
 	`<?xml version="1.0" encoding="UTF-8"?><Error><Code>${code}</Code><Message>${message}</Message></Error>`;
-const isLoopbackOrigin = (o) => {
+// Only the local app's own page may call from a browser (its presigned uploads): any other
+// page, even one on another localhost port, is refused, since this fake checks no signatures.
+const appOrigin = (o, appPort) => {
 	try {
-		return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(o).hostname);
+		const u = new URL(o);
+		return (
+			['localhost', '127.0.0.1', '[::1]'].includes(u.hostname) &&
+			u.port === String(appPort) &&
+			u.protocol === 'http:'
+		);
 	} catch {
 		return false;
 	}
@@ -44,7 +51,7 @@ export function decodeAwsChunked(buf) {
 	return Buffer.concat(out);
 }
 
-export function createFakeR2({ dir }) {
+export function createFakeR2({ dir, appPort = 5173 }) {
 	// A fixed-length name per key (sha256), so a long key can never exceed the filesystem's
 	// 255-byte filename limit; the key itself is kept in the .json sidecar.
 	const objectPath = (bucket, key) =>
@@ -66,7 +73,7 @@ export function createFakeR2({ dir }) {
 		const handle = () => {
 			const origin = req.headers.origin;
 			const cors =
-				origin && isLoopbackOrigin(origin)
+				origin && appOrigin(origin, appPort)
 					? {
 							'Access-Control-Allow-Origin': origin,
 							'Access-Control-Allow-Methods': 'GET, PUT, HEAD',
@@ -87,11 +94,11 @@ export function createFakeR2({ dir }) {
 				});
 
 			// Loopback Host only: a page that DNS-rebinds its own name to 127.0.0.1 sends its own
-			// Host, and must not read or overwrite objects. Loopback Origins stay allowed (the
+			// Host, and must not read or overwrite objects. Only the local app's Origin is allowed (the
 			// browser's presigned uploads come from the local app).
 			if (!/^(127\.0\.0\.1|localhost|\[::1\]):\d+$/.test(String(req.headers.host || '')))
 				return fail(403, 'AccessDenied', 'local callers only');
-			if (origin && !isLoopbackOrigin(origin))
+			if (origin && !appOrigin(origin, appPort))
 				return fail(403, 'AccessDenied', 'cross-site request');
 
 			if (req.method === 'OPTIONS')
