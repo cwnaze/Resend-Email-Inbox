@@ -569,11 +569,19 @@ export const actions = {
 
 		// The draft has become a sent message (US-M03), whatever happened to the
 		// stored copy: the mail is out, and a draft left behind is one click from
-		// sending it twice. Only the row goes — its pending files were the ones just
-		// sent, and the sweep above already handled them (or deliberately kept them).
+		// sending it twice. The files the send carried were handled by the sweep above
+		// (or deliberately kept); any other file the row still lists (picked in another
+		// tab, or a removal whose DELETE failed) has nothing left pointing at it.
 		if (draftId) {
 			try {
-				await deleteDraft(db, draftId);
+				const removed = await deleteDraft(db, draftId);
+				const sentKeys = new Set(pending.map((attachment) => attachment.key));
+				await discardPendingAttachments(
+					(removed?.attachments ?? [])
+						.map((attachment) => attachment.key)
+						.filter((key) => !sentKeys.has(key)),
+					deleteFromR2
+				);
 			} catch (error) {
 				console.error('sent, but the draft row could not be removed:', draftId, error);
 			}

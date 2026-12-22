@@ -65,10 +65,16 @@ function submitToolbar(ops: ThreadOp[]): void {
 	toolbarForm(ops)?.requestSubmit();
 }
 
-/** The newest message's link whose query starts with `param=` (`replyTo`, `replyAll`, `forwardOf`). */
+/**
+ * A link on the **newest** message whose query starts with `param=` (`replyTo`, `replyAll`,
+ * `forwardOf`). Looked up inside the last message's own `<article>`, not as the last such
+ * link on the page: Reply all only renders where it would copy someone, so the page's last
+ * Reply all can belong to an older message.
+ */
 function newestMessageLink(param: string): HTMLAnchorElement | null {
-	const links = document.querySelectorAll<HTMLAnchorElement>(`main a[href*="?${param}="]`);
-	return links.length > 0 ? links[links.length - 1] : null;
+	const articles = document.querySelectorAll<HTMLElement>('main article');
+	const newest = articles.length > 0 ? articles[articles.length - 1] : null;
+	return newest?.querySelector<HTMLAnchorElement>(`a[href*="?${param}="]`) ?? null;
 }
 
 // -- List: act on the selection, or the cursor row ----------------------------

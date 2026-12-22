@@ -14,6 +14,8 @@ import { db } from '$lib/server/db';
 import { validateSession } from '$lib/server/auth/session';
 import { isDraftBlank, parseDraftPayload } from '$lib/compose/drafts';
 import { deleteDraft, saveDraft } from '$lib/server/db/drafts';
+import { discardPendingAttachments } from '$lib/server/outbound/uploads';
+import { deleteFromR2 } from '$lib/server/r2';
 
 export const PUT: RequestHandler = async ({ request, cookies }) => {
 	const session = await validateSession(db, cookies);
@@ -29,10 +31,15 @@ export const PUT: RequestHandler = async ({ request, cookies }) => {
 	if (!draft) error(400, 'Not a valid draft.');
 
 	// Emptying every field is how a draft is emptied: delete rather than keep a
-	// blank row in the Drafts list. It holds no files (blank means none), so there
-	// is nothing in R2 to sweep.
+	// blank row in the Drafts list. The payload lists no files, but the row may still
+	// (an attachment whose DELETE failed, or one removed in another tab), and nothing
+	// would point at those pending objects once the row is gone, so sweep them.
 	if (isDraftBlank(draft)) {
 		const removed = await deleteDraft(db, draft.id);
+		await discardPendingAttachments(
+			(removed?.attachments ?? []).map((attachment) => attachment.key),
+			deleteFromR2
+		);
 		return json({ saved: false, removed: removed !== undefined });
 	}
 

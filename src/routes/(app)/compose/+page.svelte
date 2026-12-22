@@ -222,6 +222,9 @@
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let dirtySince: number | null = null;
 	let inflight: Promise<void> | null = null;
+	// The leave flush's request (hidden tab, pagehide). Outside `inflight`'s queue, but Send
+	// still waits for it: a flush landing after the send deleted the draft would recreate it.
+	let flushing: Promise<void> | null = null;
 	let queued = false;
 	// Set the moment the form is submitted (Send or Discard). From then on nothing
 	// may save: a save landing after the send deleted the draft would resurrect it
@@ -325,7 +328,7 @@
 		const payload = snapshot;
 		if (payload === lastSaved || (blank && !stored)) return;
 		const keepalive = new Blob([payload]).size <= KEEPALIVE_MAX_BYTES;
-		void put(payload, keepalive).catch((error) => {
+		const request = put(payload, keepalive).catch((error) => {
 			console.error(error);
 			// Still here (the tab was only hidden, or the navigation was cancelled): mark
 			// it and try again, rather than waiting for the next keystroke.
@@ -334,6 +337,10 @@
 			clearTimeout(timer);
 			timer = setTimeout(() => void save(), SAVE_RETRY_MS);
 		});
+		const tracked: Promise<void> = request.finally(() => {
+			if (flushing === tracked) flushing = null;
+		});
+		flushing = tracked;
 	}
 
 	// Debounce: every change restarts the timer, but a change never waits longer
@@ -390,10 +397,11 @@
 		}
 		submitting = true;
 		clearTimeout(timer);
-		if (inflight) {
+		const pending = [inflight, flushing].filter((p): p is Promise<void> => p !== null);
+		if (pending.length > 0) {
 			event.preventDefault();
 			const submitter = event.submitter as HTMLButtonElement | null;
-			void inflight.finally(() => {
+			void Promise.allSettled(pending).then(() => {
 				resubmitting = true;
 				formElement?.requestSubmit(submitter);
 			});
