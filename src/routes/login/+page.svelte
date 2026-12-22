@@ -11,6 +11,23 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
+	import BigAscii from '$lib/ascii/BigAscii.svelte';
+	import { plate } from '$lib/ascii/plate';
+
+	// A greeting for the owner's own time of day. The server doesn't know their clock, so it is set
+	// on the client; the line keeps its height until then, so nothing below it moves.
+	let greeting = $state('');
+	$effect(() => {
+		const hour = new Date().getHours();
+		greeting =
+			hour < 5
+				? 'up late'
+				: hour < 12
+					? 'good morning'
+					: hour < 18
+						? 'good afternoon'
+						: 'good evening';
+	});
 
 	type Step = 'request' | 'code';
 
@@ -136,82 +153,101 @@
 </script>
 
 <svelte:head>
-	<title>Log in — dusk</title>
+	<title>Log in — Inbox</title>
 </svelte:head>
 
-<main class="flex min-h-dvh items-center justify-center bg-background p-6 text-text-primary">
-	<div class="flex w-full max-w-xs flex-col items-center gap-8">
-		<h1 class="font-mono text-lg font-medium tracking-wide">dusk // inbox</h1>
+<!--
+	The one screen that is all chart: the contour field fills the page, a big extruded ASCII HELLO
+	stands on it with a time-of-day greeting under it, and the single action sits on a raised plate.
+-->
+<main class="flex min-h-dvh items-center justify-center p-5 text-text-primary">
+	<div class="flex w-full max-w-[420px] flex-col items-stretch gap-7">
+		<h1 class="flex flex-col gap-3">
+			<span class="sr-only">Hello{greeting ? `, ${greeting}` : ''}</span>
+			<!-- An occluder (level 0): contours stop short of the lettering, but it casts no shadow. -->
+			<span use:plate={0} class="block"><BigAscii text="hello" max={44} /></span>
+			<span
+				aria-hidden="true"
+				class="min-h-[1.3rem] pl-1 text-sm font-semibold tracking-tight text-text-muted stretch-wide"
+				>{#if greeting}<span class="text-accent-secondary">//</span> {greeting}{/if}</span
+			>
+		</h1>
 
-		{#if step === 'request'}
-			<div class="flex w-full flex-col items-center gap-3">
-				<button
-					type="button"
-					onclick={handleRequestCode}
-					disabled={isSubmitting}
-					class="w-full rounded border border-border bg-surface px-4 py-2.5 font-sans text-sm font-medium text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
-				>
-					{isSubmitting ? 'Sending…' : 'Send me a code'}
-				</button>
+		<div use:plate={2} class="flex flex-col gap-4 plate p-5">
+			{#if step === 'request'}
+				<div class="flex w-full flex-col items-center gap-3">
+					<button
+						type="button"
+						onclick={handleRequestCode}
+						disabled={isSubmitting}
+						class="w-full border border-accent bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-60"
+					>
+						<span aria-hidden="true">[&nbsp;</span>{isSubmitting
+							? 'Sending…'
+							: 'Send me a code'}<span aria-hidden="true">&nbsp;]</span>
+					</button>
 
-				{#if showResendNote}
-					<p class="w-full text-center font-sans text-xs text-text-muted">
-						Any code we already sent stays valid until you request a new one.
-					</p>
-				{/if}
-
-				{#if errorMessage}
-					{#key errorNonce}
-						<p role="alert" class="w-full text-center font-sans text-sm text-danger">
-							{errorMessage}
+					{#if showResendNote}
+						<p class="w-full text-center text-xs text-text-muted">
+							Any code we already sent stays valid until you request a new one.
 						</p>
-					{/key}
-				{/if}
-			</div>
-		{:else}
-			<form onsubmit={handleVerifyCode} class="flex w-full flex-col items-center gap-3">
-				<label for="login-code" class="font-sans text-sm text-text-muted">
-					Enter the 6-digit code we sent you
-				</label>
-				<input
-					id="login-code"
-					name="code"
-					type="text"
-					inputmode="numeric"
-					autocomplete="one-time-code"
-					maxlength="6"
-					required
-					value={code}
-					oninput={handleCodeInput}
-					bind:this={codeInput}
-					class="w-full rounded border border-border bg-surface px-4 py-2.5 text-center font-mono text-lg tracking-[0.3em] text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
-					placeholder="000000"
-				/>
+					{/if}
 
-				<button
-					type="submit"
-					disabled={isSubmitting || code.length !== 6}
-					class="w-full rounded border border-border bg-surface px-4 py-2.5 font-sans text-sm font-medium text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent disabled:cursor-not-allowed disabled:opacity-60"
-				>
-					{isSubmitting ? 'Verifying…' : 'Verify code'}
-				</button>
+					{#if errorMessage}
+						{#key errorNonce}
+							<p role="alert" class="w-full text-center text-sm text-danger">
+								{errorMessage}
+							</p>
+						{/key}
+					{/if}
+				</div>
+			{:else}
+				<form onsubmit={handleVerifyCode} class="flex w-full flex-col items-center gap-3">
+					<label for="login-code" class="self-start text-xs text-text-muted">
+						Enter the 6-digit code we sent you
+					</label>
+					<input
+						id="login-code"
+						name="code"
+						type="text"
+						inputmode="numeric"
+						autocomplete="one-time-code"
+						maxlength="6"
+						required
+						value={code}
+						oninput={handleCodeInput}
+						bind:this={codeInput}
+						class="w-full border border-border bg-background px-4 py-3 text-center text-xl font-semibold tracking-[0.45em] text-text-primary stretch-wide transition-colors duration-fast ease-standard placeholder:text-border focus:border-accent focus:outline-none"
+						placeholder="000000"
+					/>
 
-				{#if errorMessage}
-					{#key errorNonce}
-						<p role="alert" class="w-full text-center font-sans text-sm text-danger">
-							{errorMessage}
-						</p>
-					{/key}
-				{/if}
+					<button
+						type="submit"
+						disabled={isSubmitting || code.length !== 6}
+						class="w-full border border-accent bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-text-muted"
+					>
+						<span aria-hidden="true">[&nbsp;</span>{isSubmitting
+							? 'Verifying…'
+							: 'Verify code'}<span aria-hidden="true">&nbsp;]</span>
+					</button>
 
-				<button
-					type="button"
-					onclick={handleRequestNewCode}
-					class="font-sans text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-				>
-					Request a new code
-				</button>
-			</form>
-		{/if}
+					{#if errorMessage}
+						{#key errorNonce}
+							<p role="alert" class="w-full text-center text-sm text-danger">
+								{errorMessage}
+							</p>
+						{/key}
+					{/if}
+
+					<button
+						type="button"
+						onclick={handleRequestNewCode}
+						class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
+					>
+						Request a new code
+					</button>
+				</form>
+			{/if}
+		</div>
 	</div>
 </main>

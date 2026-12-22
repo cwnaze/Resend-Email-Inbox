@@ -16,3 +16,6 @@ bun.lockb
 # Regenerable graph output and local agent config (see .gitignore)
 /graphify-out/
 /.claude/
+
+# impeccable design tooling: its own files, not app source
+/.impeccable/

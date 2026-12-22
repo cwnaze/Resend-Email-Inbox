@@ -2,11 +2,9 @@
 	/**
 	 * One message inside a thread (US-G01).
 	 *
-	 * Per the design system (tasks/prd-feature-thread-view.md § Design
-	 * Considerations): all metadata — sender address, recipients, timestamp — in
-	 * the monospace face, the body in the humanist sans at a comfortable reading
-	 * measure, and a thin 1px divider between messages rather than a card with a
-	 * shadow.
+	 * A raised plate of its own (DESIGN.md), so a conversation stacks like
+	 * terraces: sender and time, then the addresses, then the body at a reading
+	 * measure, then attachments, then the actions.
 	 *
 	 * Body rendering (US-G02) is **not** an either/or: the load can send an HTML body
 	 * (rendered by `EmailHtmlBody` in a sandboxed iframe), a plain-text body, or
@@ -23,6 +21,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import EmailHtmlBody from './EmailHtmlBody.svelte';
 	import AttachmentList from './AttachmentList.svelte';
+	import { plate } from '$lib/ascii/plate';
 
 	// Narrower than the load's message shape — `svelte/no-unused-props` (correctly)
 	// rejects declaring a field this component doesn't use. `id` is read as of
@@ -70,35 +69,44 @@
 	);
 </script>
 
-<article class="border-b border-border px-4 py-5 last:border-b-0 sm:px-6">
-	<header class="flex flex-col gap-1">
+<!--
+	A recipient list wraps between addresses, never inside one; only an address longer than the
+	line itself breaks (`overflow-wrap: anywhere`).
+-->
+{#snippet addresses(list: string)}
+	<!-- `{', '}`, not literal text: Svelte trims the space at an {#if} edge, so it vanished. -->
+	<!-- eslint-disable-next-line svelte/no-useless-mustaches -->
+	{#each list.split(/,\s*/) as address, i (i)}{#if i > 0}{', '}{/if}<span
+			class="inline-block max-w-full [overflow-wrap:anywhere]">{address}</span
+		>{/each}
+{/snippet}
+
+<article use:plate={1} class="plate px-4 py-5 sm:px-6">
+	<header class="flex flex-col gap-1.5 border-b border-border/70 pb-3">
 		<div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-			<h3 class="min-w-0 text-sm font-medium text-text-primary">{message.sender}</h3>
-			<time
-				datetime={message.receivedAt.toISOString()}
-				class="shrink-0 font-mono text-xs text-text-muted"
-			>
+			<h3 class="min-w-0 text-sm font-semibold text-text-primary">{message.sender}</h3>
+			<time datetime={message.receivedAt.toISOString()} class="shrink-0 text-2xs text-text-muted">
 				{message.timestamp}
 			</time>
 		</div>
 
-		<dl class="flex flex-col gap-0.5 font-mono text-xs text-text-muted">
+		<dl class="flex flex-col gap-0.5 text-xs text-text-muted stretch-condensed">
 			{#if showAddress}
 				<div class="flex gap-1.5">
-					<dt class="shrink-0">from</dt>
-					<dd class="min-w-0 break-all">{message.fromEmail}</dd>
+					<dt class="w-[4ch] shrink-0 text-accent-secondary">from</dt>
+					<dd class="min-w-0 [overflow-wrap:anywhere]">{message.fromEmail}</dd>
 				</div>
 			{/if}
 			{#if message.to}
 				<div class="flex gap-1.5">
-					<dt class="shrink-0">to</dt>
-					<dd class="min-w-0 break-all">{message.to}</dd>
+					<dt class="w-[4ch] shrink-0 text-accent-secondary">to</dt>
+					<dd class="min-w-0">{@render addresses(message.to)}</dd>
 				</div>
 			{/if}
 			{#if message.cc}
 				<div class="flex gap-1.5">
-					<dt class="shrink-0">cc</dt>
-					<dd class="min-w-0 break-all">{message.cc}</dd>
+					<dt class="w-[4ch] shrink-0 text-accent-secondary">cc</dt>
+					<dd class="min-w-0">{@render addresses(message.cc)}</dd>
 				</div>
 			{/if}
 		</dl>
@@ -114,13 +122,12 @@
 
 	<!--
 		Preformatted so the message's own line breaks survive (`whitespace-pre-wrap`
-		also wraps to the reading measure), in the app's sans face rather than the
-		monospace `<pre>` default because this is prose. `break-words` stops a long
-		unbroken URL from forcing horizontal scroll.
+		also wraps to the reading measure). `break-words` stops a long unbroken URL
+		from forcing horizontal scroll.
 	-->
 	{#if message.body && !message.html}
 		<pre
-			class="mt-3 max-w-[72ch] font-sans text-sm leading-relaxed break-words whitespace-pre-wrap text-text-primary">{message.body}</pre>
+			class="mt-4 max-w-[68ch] text-sm leading-relaxed break-words whitespace-pre-wrap text-text-primary">{message.body}</pre>
 	{:else if message.body}
 		<!--
 			Both bodies are present, which means the HTML has no readable text of its
@@ -130,19 +137,19 @@
 			which is which. Closed by default because the frame is usually the better
 			rendering; open is one click away when it isn't.
 		-->
-		<details class="mt-3 max-w-[72ch]">
+		<details class="mt-3 max-w-[68ch]">
 			<summary
-				class="cursor-pointer font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-none"
+				class="cursor-pointer text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
 			>
 				Plain-text version
 			</summary>
 			<pre
-				class="mt-2 font-sans text-sm leading-relaxed break-words whitespace-pre-wrap text-text-primary">{message.body}</pre>
+				class="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-text-primary">{message.body}</pre>
 		</details>
 	{/if}
 
 	{#if !message.html && !message.body}
-		<p class="mt-3 font-sans text-sm text-text-muted italic">This message has no body.</p>
+		<p class="mt-4 text-sm text-text-muted">This message has no body.</p>
 	{/if}
 
 	<!--
@@ -171,7 +178,7 @@
 		"Delete" per message and "Delete, button" ×3 is not a choice a screen-reader
 		user can make.
 	-->
-	<footer class="mt-4 flex justify-end gap-1">
+	<footer class="mt-5 -mb-1 flex flex-wrap justify-end gap-1 border-t border-border/70 pt-3">
 		<!--
 			Reply (US-H03). A plain GET link, not a form: opening the compose screen
 			pre-filled changes nothing, so it must be safe to prefetch, bookmark and
@@ -181,34 +188,50 @@
 			`aria-label` names the message for the same reason Delete's does: a thread
 			renders one of each per message.
 		-->
-		<a
-			href={replyHref}
-			aria-label={`Reply to message from ${message.sender}`}
-			class="rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-1 focus-visible:outline-accent"
-		>
-			Reply
+		<a href={replyHref} aria-label={`Reply to message from ${message.sender}`} class="action">
+			<span aria-hidden="true">[</span>Reply<span aria-hidden="true">]</span>
 		</a>
 		<!--
 			Forward (US-H04). A GET link like Reply, for the same reasons — opening a
 			pre-filled compose screen changes nothing — and carrying only this
 			message's id.
 		-->
-		<a
-			href={forwardHref}
-			aria-label={`Forward message from ${message.sender}`}
-			class="rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-1 focus-visible:outline-accent"
-		>
-			Forward
+		<a href={forwardHref} aria-label={`Forward message from ${message.sender}`} class="action">
+			<span aria-hidden="true">[</span>Forward<span aria-hidden="true">]</span>
 		</a>
 		<form method="POST" action="?/deleteMessage">
 			<input type="hidden" name="emailId" value={message.id} />
 			<button
 				type="submit"
 				aria-label={`Delete message from ${message.sender}`}
-				class="rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-danger focus-visible:text-danger focus-visible:outline-1 focus-visible:outline-danger"
+				class="action danger"
 			>
-				Delete
+				<span aria-hidden="true">[</span>Delete<span aria-hidden="true">]</span>
 			</button>
 		</form>
 	</footer>
 </article>
+
+<style>
+	.action {
+		padding: 0.25rem 0.5rem;
+		font-size: var(--text-xs);
+		color: var(--color-text-primary);
+		transition: color var(--duration-fast) var(--ease-standard);
+	}
+	.action span {
+		color: var(--color-accent-secondary);
+		transition: color var(--duration-fast) var(--ease-standard);
+	}
+	.action:hover,
+	.action:hover span {
+		color: var(--color-accent);
+	}
+	.action.danger {
+		color: var(--color-text-muted);
+	}
+	.action.danger:hover,
+	.action.danger:hover span {
+		color: var(--color-danger);
+	}
+</style>

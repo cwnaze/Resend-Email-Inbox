@@ -37,27 +37,32 @@
 	action={resolve('/(app)/inbox')}
 	role="search"
 	data-sveltekit-keepfocus
-	class="flex items-center gap-2 border-b border-border px-4 py-2"
+	class="flex items-center gap-2 px-2 pt-3 pb-2 sm:px-4"
 >
 	{#if filterValue !== null}
 		<input type="hidden" name={INBOX_FILTER_PARAM} value={filterValue} />
 	{/if}
 
 	<label class="sr-only" for="inbox-search">Search by subject or sender</label>
-	<input
-		id="inbox-search"
-		type="search"
-		name={INBOX_SEARCH_PARAM}
-		value={query}
-		maxlength={MAX_INBOX_QUERY_LENGTH}
-		placeholder="Search subject or sender"
-		autocomplete="off"
-		class="min-w-0 flex-1 rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
-	/>
+	<div
+		class="flex min-w-0 flex-1 items-center border border-border bg-background transition-colors duration-fast ease-standard focus-within:border-accent"
+	>
+		<span class="pl-2.5 text-xs text-accent-secondary" aria-hidden="true">&gt;</span>
+		<input
+			id="inbox-search"
+			type="search"
+			name={INBOX_SEARCH_PARAM}
+			value={query}
+			maxlength={MAX_INBOX_QUERY_LENGTH}
+			placeholder="search subject or sender"
+			autocomplete="off"
+			class="min-w-0 flex-1 bg-transparent px-2 py-1.5 text-sm text-text-primary focus:outline-none"
+		/>
+	</div>
 
 	<button
 		type="submit"
-		class="shrink-0 rounded border border-border bg-surface px-3 py-1.5 font-mono text-xs text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:outline-none"
+		class="shrink-0 border border-border bg-surface px-3 py-1.5 text-xs text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent"
 	>
 		Search
 	</button>
@@ -70,7 +75,7 @@
 		-->
 		<a
 			href="{resolve('/(app)/inbox')}{clearSearch}"
-			class="shrink-0 rounded px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary focus-visible:text-text-primary focus-visible:outline-none"
+			class="shrink-0 px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
 		>
 			Clear
 		</a>

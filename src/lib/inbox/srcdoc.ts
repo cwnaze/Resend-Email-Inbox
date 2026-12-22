@@ -57,6 +57,9 @@ body {
 	   THROUGH the body, so body.scrollHeight reports a height that stops above the
 	   final line and the frame clips it. See EmailHtmlBody.svelte's measure(). */
 	display: flow-root;
+	/* The sheet's own margin inside the frame's neatline (2026-12 redesign); scrollHeight
+	   includes padding, so the frame still sizes to the content. */
+	padding: 16px 18px;
 }
 img, video { max-width: 100%; height: auto; }
 img[${BLOCKED_IMAGE_ATTR}] {

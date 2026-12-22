@@ -13,24 +13,35 @@
 	import { resolve } from '$app/paths';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
+	import BigAscii from '$lib/ascii/BigAscii.svelte';
+	import { plate } from '$lib/ascii/plate';
 
 	const isMissing = $derived(page.status === 404);
 </script>
 
-<section class="mx-auto flex w-full max-w-3xl flex-col items-center px-4 py-10">
-	{#if isMissing}
-		<EmptyState
-			message="This thread isn’t here"
-			subCopy="It may have been deleted, or the link may be out of date."
-		/>
-	{:else}
-		<ErrorMessage message={page.error?.message ?? 'Something went wrong loading this thread.'} />
-	{/if}
+<div class="mx-auto w-full max-w-[560px] px-3 pt-9 pb-16 sm:px-6">
+	<section use:plate={1} class="flex flex-col items-center plate px-4 pt-8 pb-6 text-center">
+		<div class="w-full max-w-[260px]">
+			<BigAscii text={isMissing ? '404' : 'oops'} tone="accent" />
+		</div>
+		{#if isMissing}
+			<EmptyState
+				message="This thread isn’t here"
+				subCopy="It may have been deleted, or the link may be out of date."
+			/>
+		{:else}
+			<div class="py-8">
+				<ErrorMessage
+					message={page.error?.message ?? 'Something went wrong loading this thread.'}
+				/>
+			</div>
+		{/if}
 
-	<a
-		href={resolve('/(app)/inbox')}
-		class="mt-4 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-	>
-		← Back to inbox
-	</a>
-</section>
+		<a
+			href={resolve('/(app)/inbox')}
+			class="text-xs text-text-primary transition-colors duration-fast ease-standard hover:text-accent"
+		>
+			<span class="text-accent-secondary" aria-hidden="true">&lt;--&nbsp;</span>Back to inbox
+		</a>
+	</section>
+</div>

@@ -29,7 +29,7 @@
 	);
 </script>
 
-<nav aria-label="Filter threads" class="flex items-center gap-1 border-b border-border px-4 py-2">
+<nav aria-label="Filter threads" class="flex items-center gap-1 px-2 pb-2 sm:px-4">
 	{#each links as link (link.filter)}
 		<!--
 			The `resolve()` call has to sit in the `href` attribute itself —
@@ -44,12 +44,22 @@
 		<a
 			href="{resolve('/(app)/inbox')}{link.search}"
 			aria-current={link.filter === current ? 'true' : undefined}
-			class="rounded px-2 py-1 font-mono text-xs transition-colors duration-fast ease-standard hover:bg-surface focus-visible:bg-surface focus-visible:outline-none {link.filter ===
+			class="tab px-2 py-1 text-xs transition-colors duration-fast ease-standard {link.filter ===
 			current
-				? 'bg-surface font-medium text-text-primary'
-				: 'text-text-muted'}"
+				? 'font-semibold text-text-primary'
+				: 'text-text-muted hover:text-text-primary'}"
 		>
-			{link.label}
+			<span class="bracket" aria-hidden="true">{link.filter === current ? '[' : ' '}</span
+			>{link.label}<span class="bracket" aria-hidden="true"
+				>{link.filter === current ? ']' : ' '}</span
+			>
 		</a>
 	{/each}
 </nav>
+
+<style>
+	.bracket {
+		color: var(--color-accent-secondary);
+		white-space: pre;
+	}
+</style>

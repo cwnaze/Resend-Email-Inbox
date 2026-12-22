@@ -60,11 +60,14 @@
 	<form
 		method="POST"
 		action={addAction}
-		class="flex flex-col gap-3 border-b border-border bg-surface px-4 py-3"
+		class="flex flex-col gap-3 border-b border-border bg-sunken/60 px-4 py-4 sm:px-6"
 	>
 		<div class="flex flex-wrap items-end gap-3">
 			<div class="min-w-0 flex-1">
-				<label class="block text-xs text-text-muted" for="new-contact-email">Email address</label>
+				<label
+					class="block text-2xs tracking-wide text-accent-secondary uppercase"
+					for="new-contact-email">Email address</label
+				>
 				<!-- svelte-ignore a11y_autofocus -->
 				<input
 					id="new-contact-email"
@@ -76,12 +79,15 @@
 					maxlength={maxEmailLength}
 					value={emailValue}
 					placeholder="someone@example.com"
-					class="mt-1 w-full rounded-sm border border-border bg-background px-2 py-1 font-mono text-sm text-text-primary outline-none focus-visible:border-accent"
+					class="mt-1 w-full border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
 				/>
 			</div>
 
 			<div class="min-w-0 flex-1">
-				<label class="block text-xs text-text-muted" for="new-contact-name">Name (optional)</label>
+				<label
+					class="block text-2xs tracking-wide text-accent-secondary uppercase"
+					for="new-contact-name">Name (optional)</label
+				>
 				<input
 					id="new-contact-name"
 					name="name"
@@ -90,20 +96,20 @@
 					maxlength={maxNameLength}
 					value={nameValue}
 					placeholder="Leave blank to show the address"
-					class="mt-1 w-full rounded-sm border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
+					class="mt-1 w-full border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
 				/>
 			</div>
 
 			<div class="flex shrink-0 items-center gap-2 pb-1">
 				<button
 					type="submit"
-					class="rounded-sm border border-accent px-2 py-1 font-mono text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-background"
+					class="border border-accent px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink"
 				>
 					Add
 				</button>
 				<a
 					href={contactsHref}
-					class="rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
+					class="px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
 				>
 					Cancel
 				</a>
@@ -111,7 +117,7 @@
 		</div>
 
 		{#if errorMessage}
-			<p role="alert" class="font-sans text-xs text-danger">
+			<p role="alert" class="text-xs text-danger">
 				{errorMessage}
 				{#if conflictHref}
 					<a href={conflictHref} class="underline decoration-dotted underline-offset-2"
@@ -122,10 +128,10 @@
 		{/if}
 	</form>
 {:else}
-	<div class="flex justify-end border-b border-border px-4 py-2">
+	<div class="flex justify-end border-b border-border px-4 py-2 sm:px-6">
 		<a
 			href={openHref}
-			class="rounded-sm px-2 py-1 font-mono text-xs text-accent transition-colors duration-fast ease-standard hover:underline focus-visible:outline-1 focus-visible:outline-accent"
+			class="px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:underline focus-visible:outline-1 focus-visible:outline-accent"
 		>
 			Add contact
 		</a>

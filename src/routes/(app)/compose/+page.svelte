@@ -21,6 +21,8 @@
 	import { resolve } from '$app/paths';
 	import RecipientField from './RecipientField.svelte';
 	import AttachmentField from './AttachmentField.svelte';
+	import BigAscii from '$lib/ascii/BigAscii.svelte';
+	import { plate } from '$lib/ascii/plate';
 	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
 	import { validateComposeDraft } from '$lib/compose/addresses';
 	import { unsettledAttachments, type AttachmentItem } from '$lib/compose/attachments';
@@ -157,105 +159,121 @@
 </script>
 
 <svelte:head>
-	<title>{data.context === null ? 'Compose' : heading} — dusk inbox</title>
+	<title>{data.context === null ? 'Compose' : heading} — Inbox</title>
 </svelte:head>
 
-<section class="mx-auto flex w-full max-w-3xl flex-col">
-	<header class="border-b border-border px-4 py-4 sm:px-6">
-		<!-- A reply or forward goes back where it was started from, not to the list. -->
-		{#if data.context}
-			<a
-				href={resolve('/(app)/inbox/[threadId]', { threadId: data.context.threadId })}
-				class="font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-			>
-				← Thread
-			</a>
-		{:else}
-			<a
-				href={resolve('/(app)/inbox')}
-				class="font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-			>
-				← Inbox
-			</a>
-		{/if}
-		<h1 class="mt-2 text-base font-semibold text-text-primary">{heading}</h1>
-	</header>
+<div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
+	<section use:plate={1} class="flex flex-col plate">
+		<header class="border-b border-border px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
+			<!-- A reply or forward goes back where it was started from, not to the list. -->
+			{#if data.context}
+				<a
+					href={resolve('/(app)/inbox/[threadId]', { threadId: data.context.threadId })}
+					class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
+				>
+					<span aria-hidden="true">&lt;--&nbsp;</span>Thread
+				</a>
+			{:else}
+				<a
+					href={resolve('/(app)/inbox')}
+					class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
+				>
+					<span aria-hidden="true">&lt;--&nbsp;</span>Inbox
+				</a>
+			{/if}
+			<!-- The big lettering is the visible heading; the words it spells are the accessible name. -->
+			<h1 class="mt-4 block w-full">
+				<span class="sr-only">{heading}</span>
+				<BigAscii
+					text={data.context === null
+						? 'compose'
+						: data.context.mode === 'reply'
+							? 'reply'
+							: 'forward'}
+					split={3}
+				/>
+			</h1>
+		</header>
 
-	<!--
+		<!--
 		A real `method="POST"` form at the action, not a JS-only handler: the
 		disabled button is a convenience for a browser running our code, and
 		`validateComposeDraft` running again in the action is what actually enforces
 		the rule (see the button's own comment for how no-JS keeps working).
 	-->
-	<form
-		id="compose-form"
-		method="POST"
-		action={sendAction}
-		class="flex flex-col gap-4 px-4 py-4 sm:px-6"
-		novalidate
-		oninput={onFormInput}
-	>
-		<RecipientField
-			name="to"
-			label="To"
-			bind:value={to}
-			contacts={data.contacts}
-			error={showError('to')}
-			required
-		/>
-
-		{#if ccOpen}
+		<form
+			id="compose-form"
+			method="POST"
+			action={sendAction}
+			class="flex flex-col gap-5 px-4 py-5 sm:px-6"
+			novalidate
+			oninput={onFormInput}
+		>
 			<RecipientField
-				name="cc"
-				label="Cc"
-				bind:value={cc}
+				name="to"
+				label="To"
+				bind:value={to}
 				contacts={data.contacts}
-				error={showError('cc')}
+				error={showError('to')}
+				required
 			/>
-		{:else}
-			<!--
+
+			{#if ccOpen}
+				<RecipientField
+					name="cc"
+					label="Cc"
+					bind:value={cc}
+					contacts={data.contacts}
+					error={showError('cc')}
+				/>
+			{:else}
+				<!--
 				When collapsed the Cc input is not rendered at all, so the form submits no
 				`cc` field — the action reads a missing field as `''`, which is the same
 				thing an empty one means. Nothing hidden holds a stale value.
 			-->
-			<div>
-				<button
-					id="cc-toggle"
-					type="button"
-					onclick={() => (ccOpen = true)}
-					class="rounded border border-border bg-surface px-2.5 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:outline-none"
-					aria-expanded="false"
+				<div>
+					<button
+						id="cc-toggle"
+						type="button"
+						onclick={() => (ccOpen = true)}
+						class="border border-border bg-background px-2.5 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:outline-none"
+						aria-expanded="false"
+					>
+						+ Cc
+					</button>
+				</div>
+			{/if}
+
+			<div class="flex flex-col gap-1">
+				<label for="subject" class="text-2xs tracking-wide text-accent-secondary uppercase"
+					>Subject</label
 				>
-					+ Cc
-				</button>
+				<input
+					id="subject"
+					name="subject"
+					type="text"
+					bind:value={subject}
+					autocomplete="off"
+					class="w-full border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
+				/>
 			</div>
-		{/if}
 
-		<div class="flex flex-col gap-1">
-			<label for="subject" class="font-mono text-xs text-text-muted">Subject</label>
-			<input
-				id="subject"
-				name="subject"
-				type="text"
-				bind:value={subject}
-				autocomplete="off"
-				class="w-full rounded border border-border bg-surface px-2.5 py-1.5 text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
-			/>
-		</div>
+			<div class="flex flex-col gap-1">
+				<label for="body" class="text-2xs tracking-wide text-accent-secondary uppercase"
+					>Message</label
+				>
+				<!-- Sans, not mono: the body is prose, and only metadata is monospace here. -->
+				<textarea
+					id="body"
+					name="body"
+					bind:value={body}
+					rows="14"
+					class="w-full resize-y border border-border bg-background px-2.5 py-2 text-sm leading-relaxed text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
+				></textarea>
+			</div>
 
-		<div class="flex flex-col gap-1">
-			<label for="body" class="font-mono text-xs text-text-muted">Message</label>
-			<!-- Sans, not mono: the body is prose, and only metadata is monospace here. -->
-			<textarea
-				id="body"
-				name="body"
-				bind:value={body}
-				rows="14"
-				class="w-full resize-y rounded border border-border bg-surface px-2.5 py-2 text-sm leading-relaxed text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
-			></textarea>
-		</div>
-
-		<!--
+			<!--
 			The files a forward is carrying (US-H04). Read-only, and there is nothing
 			to remove: they are the original message's attachments, looked up
 			server-side from `?forwardOf=` at send time, so a control here could only
@@ -263,36 +281,36 @@
 			come too" is the one thing about Forward a sender would otherwise have to
 			take on faith. US-H05 adds the picker, and with it the remove affordance.
 		-->
-		{#if data.context && data.context.attachments.length > 0}
-			<div class="flex flex-col gap-1">
-				<h2 class="font-mono text-xs text-text-muted">
-					Forwarded {data.context.attachments.length === 1 ? 'attachment' : 'attachments'}
-				</h2>
-				<ul class="flex flex-col gap-1">
-					{#each data.context.attachments as attachment (attachment.id)}
-						<li class="flex items-baseline gap-2 font-mono text-xs text-text-primary">
-							<span class="min-w-0 break-all">{attachment.filename}</span>
-							<span class="shrink-0 text-text-muted">{attachment.size}</span>
-						</li>
-					{/each}
-				</ul>
-			</div>
-		{/if}
+			{#if data.context && data.context.attachments.length > 0}
+				<div class="flex flex-col gap-1">
+					<h2 class="text-xs text-text-muted">
+						Forwarded {data.context.attachments.length === 1 ? 'attachment' : 'attachments'}
+					</h2>
+					<ul class="flex flex-col gap-1">
+						{#each data.context.attachments as attachment (attachment.id)}
+							<li class="flex items-baseline gap-2 text-xs text-text-primary">
+								<span class="min-w-0 break-all">{attachment.filename}</span>
+								<span class="shrink-0 text-text-muted">{attachment.size}</span>
+							</li>
+						{/each}
+					</ul>
+				</div>
+			{/if}
 
-		<!--
+			<!--
 			The picker (US-H05). It sits below the forwarded list so the two read in
 			the order they will be sent: what the message already carries, then what
 			the owner is adding. `otherBytes` is how the forward's files count against
 			the same per-message limit even though this component cannot remove them.
 		-->
-		<AttachmentField bind:items={attachments} otherBytes={forwardedBytes} />
+			<AttachmentField bind:items={attachments} otherBytes={forwardedBytes} />
 
-		{#if showError('content')}
-			<p role="alert" class="font-sans text-sm text-danger">{validation.errors.content}</p>
-		{/if}
+			{#if showError('content')}
+				<p role="alert" class="text-sm text-danger">{validation.errors.content}</p>
+			{/if}
 
-		<div class="flex items-center gap-3 border-t border-border pt-4">
-			<!--
+			<div class="flex items-center gap-3 border-t border-border pt-4">
+				<!--
 				`disabled` only in the browser (`browser && !valid`). Server-rendered,
 				the draft is empty and therefore invalid, so an unconditional `disabled`
 				ships a button that a browser with no JavaScript can never re-enable — the
@@ -301,7 +319,7 @@
 				validation messages back; with JS the button reports itself unavailable
 				rather than accepting a click it would only refuse.
 			-->
-			<!--
+				<!--
 				Also unavailable while a file is still uploading (US-H05): the hidden
 				`attachments` field only carries files that already have an R2 key, so a
 				send that raced an upload — or that ignored one which failed — would go
@@ -309,58 +327,57 @@
 				ever say so. Still inside the `browser &&` guard: with no JavaScript
 				there is no picker and so nothing unsettled to wait for.
 			-->
-			<button
-				type="submit"
-				disabled={browser && (!validation.valid || unsettled.length > 0)}
-				class="rounded border border-accent bg-accent/15 px-3 py-1.5 font-mono text-sm text-accent transition-colors duration-fast ease-standard hover:bg-accent/25 focus-visible:border-text-primary focus-visible:outline-none disabled:cursor-not-allowed disabled:border-border disabled:bg-surface disabled:text-text-muted"
-			>
-				Send
-			</button>
+				<button
+					type="submit"
+					disabled={browser && (!validation.valid || unsettled.length > 0)}
+					class="border border-accent bg-accent/10 px-4 py-1.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-text-muted"
+				>
+					<span aria-hidden="true">[&nbsp;</span>Send<span aria-hidden="true">&nbsp;]</span>
+				</button>
 
-			{#if !validation.valid}
-				<p class="font-sans text-sm text-text-muted">Needs a recipient and a subject or message.</p>
-			{:else if uploading}
-				<p class="font-sans text-sm text-text-muted">
-					Waiting for attachments to finish uploading…
-				</p>
-			{:else if unsettled.length > 0}
-				<!--
+				{#if !validation.valid}
+					<p class="text-sm text-text-muted">Needs a recipient and a subject or message.</p>
+				{:else if uploading}
+					<p class="text-sm text-text-muted">Waiting for attachments to finish uploading…</p>
+				{:else if unsettled.length > 0}
+					<!--
 					Nothing is in flight, so what is left is a failed upload. Say so where
 					the Send button is, not only in the list: the button being unavailable
 					is the thing the owner is looking at, and "remove it" is the way out.
 				-->
-				<p class="font-sans text-sm text-text-muted">
-					Remove the {unsettled.length === 1 ? 'attachment that' : 'attachments that'} failed to upload.
-				</p>
-			{/if}
-		</div>
+					<p class="text-sm text-text-muted">
+						Remove the {unsettled.length === 1 ? 'attachment that' : 'attachments that'} failed to upload.
+					</p>
+				{/if}
+			</div>
 
-		{#if form?.sent}
-			<!--
+			{#if form?.sent}
+				<!--
 				A delivered message is reported as delivered even when the `emails` row
 				failed to write: the warning says what is missing, but nothing here may
 				read as "not sent" or the owner sends the same mail twice.
 			-->
-			<p role="status" class="font-sans text-sm text-text-muted">
-				Sent.
-				{#if form.threadId}
-					<a
-						href={resolve('/(app)/inbox/[threadId]', { threadId: form.threadId })}
-						class="text-accent underline decoration-dotted underline-offset-2">View the thread</a
-					>.
-				{/if}
-				<!--
+				<p role="status" class="text-sm text-text-muted">
+					Sent.
+					{#if form.threadId}
+						<a
+							href={resolve('/(app)/inbox/[threadId]', { threadId: form.threadId })}
+							class="text-accent underline decoration-dotted underline-offset-2">View the thread</a
+						>.
+					{/if}
+					<!--
 					Shown alongside the link, not instead of it: US-H04's attachment copy
 					can fail while the `emails` row itself stored fine, so a warning and a
 					thread to link to are no longer mutually exclusive.
 				-->
-				{#if form.warning}
-					{form.warning}
-				{/if}
-			</p>
-		{/if}
-		{#if form?.error}
-			<ErrorMessage message={form.error} />
-		{/if}
-	</form>
-</section>
+					{#if form.warning}
+						{form.warning}
+					{/if}
+				</p>
+			{/if}
+			{#if form?.error}
+				<ErrorMessage message={form.error} />
+			{/if}
+		</form>
+	</section>
+</div>

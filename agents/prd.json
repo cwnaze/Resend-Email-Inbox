@@ -542,6 +542,22 @@
 			"priority": 36,
 			"passes": true,
 			"notes": "Fake servers in scripts/dev-local (no new dependencies). Endpoint choice in src/lib/server/r2/endpoint.ts, shared by the app, the seeder, set-cors.mts and verify.mts. See docs/notes/infrastructure.md and docs/demos/US-K01.md."
-		}
+		},
+    {
+      "id": "US-L01",
+      "title": "Contour-chart redesign: all-ASCII world with a live topographic field",
+      "description": "As the owner, I want the whole app redesigned as an all-ASCII world (big ASCII lettering, layered depth, ASCII topography with smooth flow animation), so the inbox feels like my own place rather than generic webmail.",
+      "acceptanceCriteria": [
+        "Every screen (login, inbox, thread, compose, contacts, error and empty states) uses the new tokens and the one Martian Mono family",
+        "An animated two-layer ASCII contour field sits behind the app; raised plates occlude it and cast ASCII hachure shadows; it stops when hidden, is still under prefers-reduced-motion, and causes no long tasks",
+        "Page headings are big extruded ASCII lettering with the words available to assistive tech",
+        "No horizontal scroll at 375px; every text/background pair is at least 4.5:1 in both themes",
+        "PRODUCT.md, DESIGN.md, the surface brief and docs/notes/ui.md describe the system",
+        "npm run check passes; lint passes apart from errors already on main"
+      ],
+      "priority": 37,
+      "passes": true,
+      "notes": "Built with the impeccable skill, code-led, with the direction pinned by the owner's brief (no interview: the owner was asleep). Mail HTML stays on a white sheet (srcdoc), a deliberate product constraint."
+    }
   ]
 }

@@ -20,6 +20,8 @@
 	 * (US-F04) all layer onto this list rather than replacing it.
 	 */
 	import EmptyState from '$lib/components/EmptyState.svelte';
+	import BigAscii from '$lib/ascii/BigAscii.svelte';
+	import { plate } from '$lib/ascii/plate';
 	import ThreadRow from './ThreadRow.svelte';
 	import FilterTabs from './FilterTabs.svelte';
 	import SearchBox from './SearchBox.svelte';
@@ -49,30 +51,50 @@
 	}
 
 	const emptyCopy = $derived(emptyStateCopy(data.query, data.filter));
+	const unread = $derived(data.threads.filter((t) => !t.isRead).length);
 </script>
 
 <!--
-	Capped and centered while the list has the full pane to itself. The cap stops
-	applying if the deferred list/detail split (see above) ever moves this into a
-	fixed-width column.
+	Capped and centered while the list has the full pane to itself, on a raised plate over the
+	contour field. The cap stops applying if the deferred list/detail split (see above) ever moves
+	this into a fixed-width column.
 -->
-<section class="mx-auto flex min-h-full w-full max-w-3xl flex-col">
-	<h1 class="sr-only">Inbox</h1>
+<div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
+	<section use:plate={1} class="flex min-h-[60vh] flex-col plate">
+		<header
+			class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
+		>
+			<h1 class="w-full max-w-[540px]">
+				<span class="sr-only">Inbox</span>
+				<BigAscii text="inbox" />
+			</h1>
+			<p class="flex gap-3 text-xs text-text-muted">
+				<span>{data.threads.length} {data.threads.length === 1 ? 'thread' : 'threads'}</span>
+				{#if unread > 0}
+					<span class="font-semibold text-accent"
+						><span aria-hidden="true">* </span>{unread} unread</span
+					>
+				{/if}
+			</p>
+		</header>
 
-	<SearchBox query={data.query} filter={data.filter} />
-	<FilterTabs current={data.filter} />
-
-	{#if data.threads.length === 0}
-		<div class="flex flex-1 items-center justify-center p-8">
-			<EmptyState message={emptyCopy.message} subCopy={emptyCopy.subCopy} />
+		<div class="border-y border-border bg-sunken/60">
+			<SearchBox query={data.query} filter={data.filter} />
+			<FilterTabs current={data.filter} />
 		</div>
-	{:else}
-		<ul class="flex flex-col">
-			{#each data.threads as thread (thread.id)}
-				<li>
-					<ThreadRow {thread} />
-				</li>
-			{/each}
-		</ul>
-	{/if}
-</section>
+
+		{#if data.threads.length === 0}
+			<div class="flex flex-1 items-center justify-center p-8">
+				<EmptyState message={emptyCopy.message} subCopy={emptyCopy.subCopy} />
+			</div>
+		{:else}
+			<ul class="flex flex-col">
+				{#each data.threads as thread (thread.id)}
+					<li>
+						<ThreadRow {thread} />
+					</li>
+				{/each}
+			</ul>
+		{/if}
+	</section>
+</div>

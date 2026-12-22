@@ -11,7 +11,9 @@
 	onclick={toggleTheme}
 	aria-label={label}
 	title={label}
-	class="rounded border border-border bg-surface px-3 py-1.5 font-mono text-sm text-text-primary transition-colors duration-fast ease-standard hover:border-accent"
+	class="px-1 py-1.5 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary md:px-2"
 >
-	{themeState.current === 'light' ? '☀︎ light' : '☾ dark'}
+	<!-- Full word from md up; on a phone an ASCII sun `*` or crescent `)` keeps the bar on one line. -->
+	<span class="hidden md:inline">{themeState.current === 'light' ? '[day]' : '[night]'}</span>
+	<span aria-hidden="true" class="md:hidden">{themeState.current === 'light' ? '[*]' : '[)]'}</span>
 </button>
