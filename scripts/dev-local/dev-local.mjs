@@ -16,9 +16,10 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createFakeR2 } from './fake-r2.mjs';
 import { createFakeResend } from './fake-resend.mjs';
-import { devDir, envFilesPresent, localEnv, ports, root } from './env.mjs';
+import { devDir, envFilesPresent, localEnv, portsFile, resolvePorts, root } from './env.mjs';
 
 const args = process.argv.slice(2);
+const ports = resolvePorts({ fromRecord: false });
 const APP_PORT = ports.app;
 const R2_PORT = ports.r2;
 const RESEND_PORT = ports.resend;
@@ -36,11 +37,12 @@ if (found.length && !args.includes('--allow-env')) {
 	process.exit(1);
 }
 fs.mkdirSync(dev, { recursive: true });
+fs.writeFileSync(portsFile, JSON.stringify(ports));
 
 // Seeded only once it has succeeded: drizzle-kit creates the db file before the seed runs, so the
 // file's existence alone would skip the seed for good after a failed first start.
 const seededMarker = path.join(dev, 'seeded');
-const env = localEnv();
+const env = localEnv(ports);
 const webhookSecret = env.RESEND_INBOUND_WEBHOOK_SECRET;
 const bin = (name) => path.join(root, 'node_modules', '.bin', name);
 // Async on purpose: the fakes answer from this process's event loop, and the seed uploads to

@@ -10,8 +10,13 @@
 
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import { dbFile, envFilesPresent, localEnv, root } from './env.mjs';
+import { dbFile, envFilesPresent, localEnv, resolvePorts, root } from './env.mjs';
 
+if (process.platform === 'win32') {
+	// Like dev:local itself (which spawns node_modules/.bin shims directly), macOS and Linux only.
+	console.error('dev:run supports macOS and Linux; on Windows, run it under WSL.');
+	process.exit(1);
+}
 const argv = process.argv.slice(2);
 if (!argv.length) {
 	console.error('Usage: npm run dev:run -- <command> [args…]');
@@ -30,12 +35,10 @@ if (found.length)
 	console.warn(
 		`Note: ${found.join(', ')} present but not loaded; dev:run sets every variable itself.`
 	);
-// On Windows `npx` and friends are .cmd shims, which only a shell can start.
 const child = spawn(argv[0], argv.slice(1), {
 	cwd: root,
-	env: localEnv(),
-	stdio: 'inherit',
-	shell: process.platform === 'win32'
+	env: localEnv(resolvePorts({ fromRecord: true })),
+	stdio: 'inherit'
 });
 child.on('error', (e) => {
 	console.error(`dev:run: could not start ${argv[0]}: ${e.message}`);

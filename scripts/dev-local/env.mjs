@@ -9,11 +9,18 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const devDir = path.join(root, '.dev');
-export const ports = {
-	app: Number(process.env.APP_PORT || 5173),
-	r2: Number(process.env.FAKE_R2_PORT || 9810),
-	resend: Number(process.env.FAKE_RESEND_PORT || 9820)
-};
+export const portsFile = path.join(devDir, 'ports.json');
+// The launcher takes its ports from the shell (APP_PORT / FAKE_R2_PORT / FAKE_RESEND_PORT) and
+// records them in .dev/ports.json; `dev:run` reads that record, so a script always talks to
+// the dev:local that is actually running, whatever its own shell says.
+export function resolvePorts({ fromRecord }) {
+	if (fromRecord && fs.existsSync(portsFile)) return JSON.parse(fs.readFileSync(portsFile, 'utf8'));
+	return {
+		app: Number(process.env.APP_PORT || 5173),
+		r2: Number(process.env.FAKE_R2_PORT || 9810),
+		resend: Number(process.env.FAKE_RESEND_PORT || 9820)
+	};
+}
 export const dbFile = path.join(devDir, 'local.db');
 
 // Every env file Vite/SvelteKit (and `node --env-file`) may load next to these values.
@@ -28,20 +35,15 @@ export function webhookSecret() {
 	return fs.readFileSync(f, 'utf8').trim();
 }
 
-// What a child may inherit from the shell: what a process needs to run on this machine (paths,
-// locale, proxy and CA settings), the dev-only knobs the scripts document (VERIFY_*,
-// WEBHOOK_BASE_URL, DEBUG), and nothing that could point it at a real service. NODE_OPTIONS can
-// carry --env-file, and a production variable not overridden below would otherwise ride along.
-// Pass anything else explicitly: `npm run dev:run -- env NAME=value <command>`.
-const INHERIT =
-	/^(PATH|HOME|USER|LOGNAME|SHELL|TMPDIR|TEMP|TMP|TERM|COLORTERM|FORCE_COLOR|NO_COLOR|LANG|LC_\w+|TZ|CI|XDG_\w+|DEBUG|NODE_EXTRA_CA_CERTS|SSL_CERT_FILE|SSL_CERT_DIR|(HTTPS?|NO|ALL)_PROXY|(https?|no|all)_proxy|VERIFY_\w+|WEBHOOK_BASE_URL|ORIGIN|BODY_SIZE_LIMIT|PROTOCOL_HEADER|HOST_HEADER|SystemRoot|SYSTEMROOT|ComSpec|COMSPEC|PATHEXT|WINDIR|APPDATA|LOCALAPPDATA|USERPROFILE|npm_\w+)$/;
+// A child inherits the whole shell (PATH, proxies, CA certs, PUBLIC_*/VITE_* flags, version
+// managers, the scripts' VERIFY_* knobs) minus anything that could reach a real service: every
+// variable in the app's own namespaces is dropped and then set to a local value below, cloud
+// credentials are dropped. (NODE_OPTIONS can't smuggle in a .env: Node refuses --env-file there.)
+const DROP =
+	/^(TURSO_|LIBSQL_|DATABASE_URL$|R2_|AWS_|CLOUDFLARE_|CF_|RESEND_|SVIX_|AUTH_|CONTACT_|VERCEL|GOOGLE_APPLICATION_CREDENTIALS$)/;
 
-export function localEnv() {
-	const inherited = Object.fromEntries(
-		Object.entries(process.env).filter(
-			([k]) => INHERIT.test(k) && !/^npm_config_.*(token|auth)/i.test(k)
-		)
-	);
+export function localEnv(ports) {
+	const inherited = Object.fromEntries(Object.entries(process.env).filter(([k]) => !DROP.test(k)));
 	return {
 		...inherited,
 		// A real file URL, so a checkout path with spaces, '#' or '%' still names the right file.
