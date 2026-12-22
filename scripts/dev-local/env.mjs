@@ -13,14 +13,44 @@ export const portsFile = path.join(devDir, 'ports.json');
 // The launcher takes its ports from the shell (APP_PORT / FAKE_R2_PORT / FAKE_RESEND_PORT) and
 // records them in .dev/ports.json; `dev:run` reads that record, so a script always talks to
 // the dev:local that is actually running, whatever its own shell says.
+// The record counts only while the dev:local that wrote it is alive and every port is a number;
+// otherwise the shell's values (or the defaults) apply, as they would for a fresh launch.
 export function resolvePorts({ fromRecord }) {
-	if (fromRecord && fs.existsSync(portsFile)) return JSON.parse(fs.readFileSync(portsFile, 'utf8'));
+	if (fromRecord) {
+		const rec = readPortsRecord();
+		if (rec) return { app: rec.app, r2: rec.r2, resend: rec.resend };
+	}
 	return {
 		app: Number(process.env.APP_PORT || 5173),
 		r2: Number(process.env.FAKE_R2_PORT || 9810),
 		resend: Number(process.env.FAKE_RESEND_PORT || 9820)
 	};
 }
+function readPortsRecord() {
+	let rec;
+	try {
+		rec = JSON.parse(fs.readFileSync(portsFile, 'utf8'));
+	} catch {
+		return null;
+	}
+	const valid = ['app', 'r2', 'resend'].every(
+		(k) => Number.isInteger(rec?.[k]) && rec[k] > 0 && rec[k] < 65536
+	);
+	if (!valid || !Number.isInteger(rec.pid)) return null;
+	try {
+		process.kill(rec.pid, 0);
+	} catch (e) {
+		if (e.code === 'ESRCH') return null; // that dev:local is gone
+	}
+	return rec;
+}
+export const isLoopbackUrl = (u) => {
+	try {
+		return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(u).hostname);
+	} catch {
+		return false;
+	}
+};
 export const dbFile = path.join(devDir, 'local.db');
 
 // Every env file Vite/SvelteKit (and `node --env-file`) may load next to these values.
@@ -57,8 +87,11 @@ export function localEnv(ports) {
 		RESEND_API_KEY: 're_local_dev',
 		RESEND_BASE_URL: `http://127.0.0.1:${ports.resend}`,
 		AUTH_RECIPIENT_EMAIL: 'casey@localhost.test',
-		// Where scripts reach the local app (verify-inbound-webhook.mts); a shell value wins.
-		WEBHOOK_BASE_URL: process.env.WEBHOOK_BASE_URL || `http://127.0.0.1:${ports.app}`,
+		// Where scripts reach the local app (verify-inbound-webhook.mts). A shell value is honored
+		// only when it is loopback: an exported production URL must never receive a local run.
+		WEBHOOK_BASE_URL: isLoopbackUrl(process.env.WEBHOOK_BASE_URL)
+			? process.env.WEBHOOK_BASE_URL
+			: `http://127.0.0.1:${ports.app}`,
 		RESEND_INBOUND_WEBHOOK_SECRET: webhookSecret(),
 		CONTACT_ALLOWED_ORIGINS: `http://localhost:${ports.app},http://127.0.0.1:${ports.app}`
 	};

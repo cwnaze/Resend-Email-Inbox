@@ -2,8 +2,13 @@
 // directly against the real Cloudflare R2 bucket configured in the repo's
 // root .env. Run with (from the repo root):
 //
-//   npm run dev:run -- npx tsx src/lib/server/r2/verify.mts
-// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
+//   node --env-file=.env node_modules/.bin/tsx src/lib/server/r2/verify.mts
+//
+// The deliberate exception to "run verify scripts through `npm run dev:run`" (US-K01): this is
+// the one check of presigned signing and of the bucket's CORS against real R2, and the fake R2
+// checks neither. It writes and deletes only its own test object. Through dev:run it runs
+// against the fake, which proves the endpoint override and the upload/fetch/delete path, not
+// signing.
 //
 // This runs outside SvelteKit/Vite (so it can't import '$env/dynamic/private'
 // or ./index.ts directly, which pulls that in), but performs the exact same

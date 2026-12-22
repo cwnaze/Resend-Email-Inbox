@@ -60,7 +60,7 @@ These apply everywhere, so they stay in the index:
 
 - This repo follows the Ralph per-story branch + PR workflow described in `agents/ralph.md`, driven by `agents/prd.json`. One story per branch/PR; the agent opens the PR, runs `/code-review` on it, fixes findings and re-reviews until a pass is clean, then squash-merges to `main` itself.
 - **Stories run one at a time, as many per session as asked** (Opus 5.5; one by default). Each is its own branch, PR, review loop and merge, and its learnings go into `agents/ralph.md`, `agents/progress.txt` or this file before the merge: compaction drops detail, and the next story may start in a fresh session.
-- **Verify against `npm run dev:local`**, never the live inbox (US-K01): fake R2 and Resend, local database, mail via `npm run dev:deliver`. Run any `verify-*.mts` or the seeder through `npm run dev:run -- npx tsx <script>`, never with `--env-file=.env`: that is the production database.
+- **Verify against `npm run dev:local`**, never the live inbox (US-K01): fake R2 and Resend, local database, mail via `npm run dev:deliver`. Run any `verify-*.mts` or the seeder through `npm run dev:run -- npx tsx <script>`, never with `--env-file=.env`: that is the production database. Exceptions, real bucket on purpose: `r2/verify.mts` (presigned signing and CORS) and `r2/set-cors.mts`.
 
 ## graphify
 

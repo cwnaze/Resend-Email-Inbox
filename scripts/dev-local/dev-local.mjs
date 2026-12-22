@@ -37,7 +37,6 @@ if (found.length && !args.includes('--allow-env')) {
 	process.exit(1);
 }
 fs.mkdirSync(dev, { recursive: true });
-fs.writeFileSync(portsFile, JSON.stringify(ports));
 
 // Seeded only once it has succeeded: drizzle-kit creates the db file before the seed runs, so the
 // file's existence alone would skip the seed for good after a failed first start.
@@ -88,6 +87,10 @@ const app = spawn(
 		stdio: 'inherit'
 	}
 );
+// Recorded only once both fakes are listening and Vite has been started (with --strictPort it
+// exits at once if its port is taken, and the exit hook below removes the record again), so a
+// second launch that fails never overwrites the record of the one that is running.
+fs.writeFileSync(portsFile, JSON.stringify({ pid: process.pid, ...ports }));
 console.log(`
   Local inbox:  http://localhost:${APP_PORT}
   Sign in:      press "Send me a code"; the code is printed here (the seeded demo code 123456 also works once)
@@ -109,6 +112,12 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stop(0)
 // However this process ends, Vite goes with it, so it never holds the port as an orphan.
 process.on('exit', () => {
 	if (app.exitCode === null && app.signalCode === null) app.kill('SIGKILL');
+	try {
+		if (JSON.parse(fs.readFileSync(portsFile, 'utf8')).pid === process.pid)
+			fs.unlinkSync(portsFile);
+	} catch {
+		// no record, or another launch's: leave it
+	}
 });
 process.on('uncaughtException', (e) => {
 	console.error('dev:local crashed:', e);
