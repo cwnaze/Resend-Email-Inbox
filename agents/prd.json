@@ -646,6 +646,24 @@
       "priority": 43,
       "passes": true,
       "notes": "Touches listInboxThreads only to select the preview email's direction and to_emails (two fields). The inbox page gains one import and one <SelectionBar> line; the bar must stay a direct child of the list's <section> because its CSS shows the toolbar by :has() on that section."
+    },
+    {
+      "id": "US-M08",
+      "title": "Live inbox: polling, unread title and favicon, new-mail notices",
+      "description": "As the owner, I want the inbox to stay current without reloading, like a real mail client.",
+      "acceptanceCriteria": [
+        "An authenticated GET /api/mail/pulse validates the session itself and answers from one small query: a change marker, the Inbox unread count, a cursor for new inbound mail and the open thread's visible message count; never cached",
+        "The browser polls it every 30s while the tab is visible, at once on focus or becoming visible, backs off on errors (doubling to 5 min), stops on 401, and does nothing while hidden",
+        "On a change, the inbox list refreshes in place via SvelteKit invalidation when it is at the top and not held; otherwise a sticky 'N new messages [Show]' bar appears at the top of the list (live.holdList() lets a selection or Load more hold it)",
+        "The tab title carries the unread count ('(3) Inbox') and the favicon gets a square ember badge with the count, restored at zero",
+        "New mail while elsewhere in the app shows one toast per poll, 'New mail from Ana Ruiz [Open]', not in the unsearched Inbox list and never over a toast with its own action",
+        "Relative times in the list tick over without a reload",
+        "The thread view shows '1 new message in this conversation [Show]' when a message arrives in the open thread, without refreshing under the reader",
+        "npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list.mts passes on dev:local"
+      ],
+      "priority": 45,
+      "passes": true,
+      "notes": "No schema change. Touches shared files minimally: the (app) shell (mounts LiveMail, unread count prefers live.inboxUnread), inbox/+page.svelte (NewMailBar + a <title>), inbox/[threadId]/+page.svelte (NewInThreadNotice), ThreadRow.svelte (relativeTime gets clock.now)."
     }
   ]
 }

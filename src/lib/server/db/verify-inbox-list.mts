@@ -78,6 +78,13 @@ import {
 	parseListCursor,
 	withListParam
 } from '../../inbox/params.js';
+import { mailPulse } from './pulse.js';
+import {
+	parsePulseSince,
+	parsePulseThread,
+	pulseDelay,
+	titleWithUnread
+} from '../../inbox/pulse.js';
 import { BLOCKED_IMAGE_ATTR, buildEmailSrcdoc, restoreBlockedImages } from '../../inbox/srcdoc.js';
 import { prepareEmailHtml } from '../inbox/html.js';
 import { sanitizeEmailHtml } from '../inbound/sanitize.js';
@@ -1754,6 +1761,63 @@ try {
 	const emptied = await deleteThreadsForever(db, 'all-trash');
 	check('empty trash removes everything in Trash', emptied.deletedThreadIds.includes(mbSent.id));
 	check('…and nothing that is not', (await getThreadById(db, mbIn.id)) !== undefined);
+
+	// The live inbox's pulse (US-M08).
+	const pulse = await mailPulse(db, { threadId: mbIn.id });
+	equal(
+		'pulse: the unread count agrees with mailboxCounts',
+		pulse.inboxUnread,
+		(await mailboxCounts(db)).inboxUnread
+	);
+	equal('pulse: a first poll (no since) reports nothing new', pulse.newCount, 0);
+	equal(
+		'pulse: the open thread counts its visible messages',
+		pulse.thread?.visible,
+		(await listThreadEmails(db, mbIn.id)).length
+	);
+	equal(
+		'pulse: nothing is newer than the cursor',
+		(await mailPulse(db, { since: pulse.cursor })).newCount,
+		0
+	);
+	const visibleInbound = (
+		await db.select({ id: emails.id }).from(emails).where(eq(emails.direction, 'inbound'))
+	).length;
+	check(
+		'pulse: since=0 counts visible inbound mail',
+		(await mailPulse(db, { since: 0 })).newCount <= visibleInbound
+	);
+	equal(
+		'pulse: same state, same marker',
+		(await mailPulse(db, { threadId: mbIn.id })).marker,
+		pulse.marker
+	);
+	// New activity on a thread (it also un-archives and marks it unread).
+	await touchThreadForNewMessage(db, mbIn.id, new Date(Date.now() + 60_000));
+	check(
+		'pulse: the marker moves with new thread activity',
+		(await mailPulse(db, { threadId: mbIn.id })).marker !== pulse.marker
+	);
+	equal(
+		'pulse helpers: since parses digits only',
+		[parsePulseSince('12'), parsePulseSince('-1'), parsePulseSince('x')],
+		[12, null, null]
+	);
+	equal('pulse helpers: thread ids are bounded', parsePulseThread('a'.repeat(65)), null);
+	equal(
+		'pulse helpers: backoff doubles and caps',
+		[pulseDelay(0), pulseDelay(1), pulseDelay(9)],
+		[30_000, 60_000, 300_000]
+	);
+	equal(
+		'pulse helpers: the title count is replaced, and dropped at zero',
+		[
+			titleWithUnread('(3) Inbox', 4),
+			titleWithUnread('(3) Inbox', 0),
+			titleWithUnread('Inbox', 1000)
+		],
+		['(4) Inbox', 'Inbox', '(999+) Inbox']
+	);
 } finally {
 	if (attachmentIds.length > 0) {
 		await db.delete(attachments).where(inArray(attachments.id, attachmentIds));

@@ -31,6 +31,7 @@
 	import LoadMore from './LoadMore.svelte';
 	import ConfirmAction from './ConfirmAction.svelte';
 	import SelectionBar from './SelectionBar.svelte'; // US-M06: select-all + selection toolbar
+	import NewMailBar from './NewMailBar.svelte';
 	import { mailboxEmptyCopy, mailboxHeadingSplit, mailboxLabel } from '$lib/inbox/mailbox';
 	import { threadActionSearch } from '$lib/inbox/thread-ops';
 	import { parseInboxSearch } from '$lib/inbox/search';
@@ -38,8 +39,19 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageData } from './$types';
+	import { live } from '$lib/inbox/live.svelte';
+	import { threadSelection } from '$lib/inbox/selection.svelte';
+	import { LIST_THROUGH_PARAM } from '$lib/inbox/params';
 
 	let { data }: { data: PageData } = $props();
+
+	// Integration of the live inbox (US-M08) with selection (US-M06) and Load more (US-M05):
+	// an in-place refresh would drop a selection in progress or the pages Load more appended,
+	// so while either exists the list is held and new mail waits behind the "N new" bar.
+	$effect(() => {
+		if (threadSelection.count === 0 && !page.url.searchParams.has(LIST_THROUGH_PARAM)) return;
+		return live.holdList();
+	});
 
 	// An empty list means something different under a search or a filter than in
 	// a genuinely empty inbox, and "New mail will show up here" would be
@@ -87,6 +99,11 @@
 			}
 		};
 </script>
+
+<svelte:head>
+	<!-- The live inbox (US-M08) puts the unread count in front: "(3) Inbox". -->
+	<title>{data.mailbox === 'inbox' ? 'Inbox' : `${label} — Inbox`}</title>
+</svelte:head>
 
 <!--
 	Capped and centered while the list has the full pane to itself, on a raised plate over the
@@ -138,6 +155,9 @@
 				{/if}
 			</div>
 		</div>
+
+		<!-- "N new messages [Show]" when new mail couldn't be put in place under the owner (US-M08). -->
+		<NewMailBar />
 
 		{#if data.threads.length === 0}
 			<div class="flex flex-1 items-center justify-center p-8">
