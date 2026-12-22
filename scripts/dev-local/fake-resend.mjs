@@ -227,7 +227,13 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 					return json(res, 200, {
 						object: 'list',
 						has_more: false,
-						data: all.map(({ html, text, headers, ...meta }) => meta)
+						data: all.map((rec) => {
+							const meta = { ...rec };
+							delete meta.html;
+							delete meta.text;
+							delete meta.headers;
+							return meta;
+						})
 					});
 				}
 				if (p[0] === 'emails' && p[1] === 'receiving' && req.method === 'GET') {
