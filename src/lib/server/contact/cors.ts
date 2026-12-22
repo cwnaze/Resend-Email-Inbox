@@ -12,7 +12,16 @@ import { getMailDomain } from '$lib/server/mail-identity';
 const LOCAL_ORIGINS = ['http://localhost:5173', 'http://localhost:4173'];
 
 function defaultOrigins(): string[] {
-	const domain = getMailDomain();
+	// A missing or malformed INBOX_EMAIL must not make every request (preflight
+	// included) a 500 with no CORS headers: fall back to local origins only, and
+	// let the POST handler report the configuration problem readably.
+	let domain: string;
+	try {
+		domain = getMailDomain();
+	} catch (error) {
+		console.error('contact CORS has no mail domain; allowing local origins only:', error);
+		return LOCAL_ORIGINS;
+	}
 	return [`https://${domain}`, `https://www.${domain}`, ...LOCAL_ORIGINS];
 }
 

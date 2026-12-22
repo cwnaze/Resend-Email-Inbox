@@ -126,10 +126,25 @@ async function loadParent(emailId: string | null): Promise<Email | null> {
 	return (await getVisibleEmailById(db, emailId)) ?? null;
 }
 
+/**
+ * The inbox's own address for leaving "me" out of a reply's recipients, or `''`
+ * when INBOX_EMAIL is missing or malformed. Opening a reply must not become an
+ * error page over configuration: the draft just keeps every address, and the send
+ * action is what refuses (with the draft intact) until the setting is fixed.
+ */
+function ownAddressForReply(): string {
+	try {
+		return getOutboundSender();
+	} catch (error) {
+		console.error('reply draft could not read the inbox address:', error);
+		return '';
+	}
+}
+
 /** The pre-filled draft for a reply to `parent` (US-H03, FR-2). */
 function replyDraft(parent: Email): ComposeDraft {
 	return {
-		to: replyRecipients(parent, getOutboundSender()).join(', '),
+		to: replyRecipients(parent, ownAddressForReply()).join(', '),
 		// Cc is deliberately *not* carried over. "Reply", not "Reply all": silently
 		// re-addressing everyone the original copied is the one mistake in a mail
 		// client that cannot be taken back, and the Cc field is one click away.
@@ -347,7 +362,20 @@ export const actions = {
 		// The recipients `validateComposeDraft` already parsed, not a second parse of
 		// the raw fields: two parses are two rules waiting to disagree, and `cc` here
 		// has had any address that is also in `to` removed.
-		const from = getOutboundSender();
+		// INBOX_EMAIL is configuration, read at first use: missing or malformed, it
+		// throws, and that must come back as a `fail` with the draft like any other
+		// refused send, never a thrown 500 that loses what the owner wrote.
+		let from: string;
+		try {
+			from = getOutboundSender();
+		} catch (error) {
+			console.error('compose send has no sender address:', error);
+			return fail(500, {
+				draft,
+				attachments: pending,
+				error: 'This inbox has no sending address configured (INBOX_EMAIL). Nothing was sent.'
+			} satisfies ComposeResult);
+		}
 		const messageId = newOutboundMessageId(from);
 		// Resend requires a subject, and the draft rule deliberately allows an empty
 		// one when there is a body. A visible placeholder is better than either
