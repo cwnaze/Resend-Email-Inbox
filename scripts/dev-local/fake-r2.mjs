@@ -11,7 +11,7 @@
 // requests from loopback origins get CORS headers, standing in for the bucket's
 // hand-applied CORS policy (docs/notes/infrastructure.md).
 //
-// Objects live in .dev/r2/<bucket>/<hex(key)>.bin with a .json sidecar.
+// Objects live in .dev/r2/<bucket>/<sha256(key)>.bin with a .json sidecar holding the key.
 
 import http from 'node:http';
 import fs from 'node:fs';
@@ -45,14 +45,25 @@ export function decodeAwsChunked(buf) {
 }
 
 export function createFakeR2({ dir }) {
+	// A fixed-length name per key (sha256), so a long key can never exceed the filesystem's
+	// 255-byte filename limit; the key itself is kept in the .json sidecar.
 	const objectPath = (bucket, key) =>
-		path.join(dir, bucket, Buffer.from(key, 'utf8').toString('hex'));
+		path.join(dir, bucket, crypto.createHash('sha256').update(key, 'utf8').digest('hex'));
 	const corsPath = (bucket) => path.join(dir, bucket, '_cors.xml');
 
 	return http.createServer((req, res) => {
 		const chunks = [];
 		req.on('data', (c) => chunks.push(c));
 		req.on('end', () => {
+			try {
+				handle();
+			} catch (e) {
+				// Never let one bad request take down the process that hosts both fakes.
+				if (!res.headersSent) res.writeHead(500, { 'Content-Type': 'application/xml' });
+				res.end(xml('InternalError', String(e?.message || e)));
+			}
+		});
+		const handle = () => {
 			const origin = req.headers.origin;
 			const cors =
 				origin && isLoopbackOrigin(origin)
@@ -80,8 +91,13 @@ export function createFakeR2({ dir }) {
 
 			const url = new URL(req.url, 'http://127.0.0.1');
 			const parts = url.pathname.split('/').filter(Boolean);
-			const bucket = decodeURIComponent(parts[0] || '');
-			const key = parts.slice(1).map(decodeURIComponent).join('/');
+			let bucket, key;
+			try {
+				bucket = decodeURIComponent(parts[0] || '');
+				key = parts.slice(1).map(decodeURIComponent).join('/');
+			} catch {
+				return fail(400, 'InvalidURI', 'bad percent-encoding');
+			}
 			if (!bucket || !/^[a-z0-9.-]{1,63}$/.test(bucket))
 				return fail(400, 'InvalidBucketName', 'bad bucket');
 
@@ -159,6 +175,6 @@ export function createFakeR2({ dir }) {
 				default:
 					return fail(405, 'MethodNotAllowed', req.method);
 			}
-		});
+		};
 	});
 }

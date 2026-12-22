@@ -3,7 +3,7 @@
 *2026-12-22T05:08:39Z by Showboat 0.6.1*
 <!-- showboat-id: d656c608-3ba5-45e4-8c05-b47cf31a7477 -->
 
-US-K01. `npm run dev:local` runs the whole app on this machine against a local libSQL file, an in-repo fake R2 and an in-repo fake Resend, with no real credentials. The verifier needs `npm run dev:local` running (default ports 5173 / 9810 / 9820) and at least one login code requested from the sign-in page.
+US-K01. `npm run dev:local` runs the whole app on this machine against a local libSQL file, an in-repo fake R2 and an in-repo fake Resend, with no real credentials. The verifier needs `npm run dev:local` running (default ports 5173 / 9810 / 9820).
 
 R2_ENDPOINT is honoured only for loopback URLs; unset, the endpoint is Cloudflare R2 exactly as before.
 
@@ -43,10 +43,10 @@ printf 'quarterly numbers\n' > /tmp/us-k01-report.txt && npm run -s dev:deliver 
 webhook 200 stored
 ```
 
-Login codes the app sends are recorded in .dev/resend/outbox.jsonl and printed to the dev:local terminal; nothing reaches api.resend.com.
+Requesting a login code records it in .dev/resend/outbox.jsonl and prints it to the dev:local terminal; nothing reaches api.resend.com. (The request status is not captured: a re-run can hit the endpoint rate limit, and the earlier code is still on record.)
 
 ```bash
-node -e "const l=require('fs').readFileSync('.dev/resend/outbox.jsonl','utf8').trim().split('\\n').map(JSON.parse).filter(o=>o.subject==='Your login code'); console.log('login codes recorded:', l.length>0, '| to:', [...new Set(l.map(o=>o.to.join(',')))].join(' '), '| from:', [...new Set(l.map(o=>o.from))].join(' '))"
+curl -s -o /dev/null -X POST -H 'origin: http://localhost:5173' http://localhost:5173/api/auth/request-code; node -e "const l=require('fs').readFileSync('.dev/resend/outbox.jsonl','utf8').trim().split('\\n').map(JSON.parse).filter(o=>o.subject==='Your login code'); console.log('login codes recorded:', l.length>0, '| to:', [...new Set(l.map(o=>o.to.join(',')))].join(' '), '| from:', [...new Set(l.map(o=>o.from))].join(' '))"
 ```
 
 ```output

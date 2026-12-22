@@ -125,11 +125,12 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 	}
 
 	const server = http.createServer((req, res) => {
-		let raw = '';
-		req.on('data', (c) => {
-			raw += c;
-		});
+		// Buffers joined once, then decoded: decoding chunk by chunk would split multibyte
+		// UTF-8 characters that straddle a chunk boundary.
+		const chunks = [];
+		req.on('data', (c) => chunks.push(c));
 		req.on('end', async () => {
+			const raw = Buffer.concat(chunks).toString('utf8');
 			const url = new URL(req.url, 'http://127.0.0.1');
 			const p = url.pathname.split('/').filter(Boolean);
 			try {

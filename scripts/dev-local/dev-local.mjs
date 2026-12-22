@@ -30,9 +30,12 @@ if (args.includes('--reset')) {
 	fs.rmSync(dev, { recursive: true, force: true });
 	console.log('Reset: removed .dev/');
 }
-if (fs.existsSync(path.join(root, '.env')) && !args.includes('--allow-env')) {
+// Every env file Vite/SvelteKit loads in dev mode. Any of them can hold real credentials.
+const ENV_FILES = ['.env', '.env.local', '.env.development', '.env.development.local'];
+const found = ENV_FILES.filter((f) => fs.existsSync(path.join(root, f)));
+if (found.length && !args.includes('--allow-env')) {
 	console.error(
-		'A .env file exists. Its values (possibly production credentials) would load next to the local fakes.\nMove it aside, or pass --allow-env if you know it holds nothing real.'
+		`${found.join(', ')} exist${found.length === 1 ? 's' : ''}. Vite would load ${found.length === 1 ? 'its' : 'their'} values (possibly production credentials) next to the local fakes.\nMove ${found.length === 1 ? 'it' : 'them'} aside, or pass --allow-env if you know ${found.length === 1 ? 'it holds' : 'they hold'} nothing real.`
 	);
 	process.exit(1);
 }
@@ -46,7 +49,9 @@ if (!fs.existsSync(secretFile))
 const webhookSecret = fs.readFileSync(secretFile, 'utf8').trim();
 
 const dbFile = path.join(dev, 'local.db');
-const fresh = !fs.existsSync(dbFile);
+// Seeded only once it has succeeded: drizzle-kit creates the db file before the seed runs, so the
+// file's existence alone would skip the seed for good after a failed first start.
+const seededMarker = path.join(dev, 'seeded');
 const env = {
 	...process.env,
 	TURSO_DATABASE_URL: `file:${dbFile}`,
@@ -92,7 +97,10 @@ await new Promise((ok, no) => r2.once('error', no).listen(R2_PORT, '127.0.0.1', 
 await new Promise((ok, no) => resend.once('error', no).listen(RESEND_PORT, '127.0.0.1', ok));
 
 await run(bin('drizzle-kit'), ['push', '--force'], 'Schema push');
-if (fresh) await run(bin('tsx'), ['src/lib/server/db/seed-f03-demo.mts'], 'Demo seed');
+if (!fs.existsSync(seededMarker)) {
+	await run(bin('tsx'), ['src/lib/server/db/seed-f03-demo.mts'], 'Demo seed');
+	fs.writeFileSync(seededMarker, new Date().toISOString());
+}
 
 const app = spawn(bin('vite'), ['dev', '--port', String(APP_PORT), '--strictPort'], {
 	cwd: root,
@@ -117,6 +125,15 @@ const stop = (code = 0) => {
 	process.exitCode = code;
 };
 for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stop(0));
+// However this process ends, Vite goes with it, so it never holds the port as an orphan.
+process.on('exit', () => {
+	if (app.exitCode === null && app.signalCode === null) app.kill('SIGKILL');
+});
+process.on('uncaughtException', (e) => {
+	console.error('dev:local crashed:', e);
+	stop(1);
+	setTimeout(() => process.exit(1), 50);
+});
 app.on('exit', (code) => {
 	stop(code ?? 0);
 	setTimeout(() => process.exit(code ?? 0), 50);
