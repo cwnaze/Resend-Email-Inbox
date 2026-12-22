@@ -162,16 +162,16 @@
 	});
 </script>
 
-<div class="mt-3">
+<div class="mt-4">
 	{#if blockedImageCount > 0 && !showImages}
 		<div class="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
-			<p class="font-mono text-xs text-text-muted">
+			<p class="text-xs text-text-muted">
 				{blockedImageCount}
 				{blockedImageCount === 1 ? 'remote image' : 'remote images'} blocked
 			</p>
 			<button
 				type="button"
-				class="rounded border border-border px-2 py-1 font-mono text-xs text-accent transition-colors duration-fast ease-standard hover:border-accent focus-visible:border-accent focus-visible:outline-none"
+				class="border border-border px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:border-accent"
 				onclick={() => (showImages = true)}
 			>
 				Load images
@@ -184,6 +184,10 @@
 		`referrerpolicy` is belt-and-braces for the images-loaded state: the
 		sender should not learn which URL was open when their pixel fired.
 	-->
+	<!--
+		The mail itself is a light sheet set into the chart: third-party HTML assumes a white page
+		(see `srcdoc.ts`), so the frame stays light in either theme, edged by a neatline.
+	-->
 	<iframe
 		bind:this={frame}
 		{title}
@@ -191,7 +195,7 @@
 		sandbox="allow-same-origin"
 		referrerpolicy="no-referrer"
 		onload={attach}
-		class="block w-full max-w-[72ch] border-0 bg-white"
+		class="block w-full max-w-[72ch] border border-border bg-white outline-offset-4"
 		style="height: {height}px"
 	></iframe>
 </div>

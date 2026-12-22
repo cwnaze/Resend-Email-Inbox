@@ -1,0 +1,804 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-22T06:52:27+00:00",
+  "title": "Design System: dusk // inbox",
+  "extensions": {
+    "colorMeta": {
+      "chart-water-deep": {
+        "role": "neutral",
+        "displayName": "Deep Chart-Water",
+        "canonical": "#08101d",
+        "tonalRamp": [
+          "oklch(15% 0.017 259)",
+          "oklch(26% 0.021 259)",
+          "oklch(38% 0.024 259)",
+          "oklch(49% 0.028 259)",
+          "oklch(61% 0.028 259)",
+          "oklch(72% 0.024 259)",
+          "oklch(84% 0.021 259)",
+          "oklch(95% 0.017 259)"
+        ],
+        "theme": "dusk"
+      },
+      "chart-water": {
+        "role": "neutral",
+        "displayName": "Chart-Water",
+        "canonical": "#0b1322",
+        "tonalRamp": [
+          "oklch(15% 0.019 262)",
+          "oklch(26% 0.023 262)",
+          "oklch(38% 0.027 262)",
+          "oklch(49% 0.031 262)",
+          "oklch(61% 0.031 262)",
+          "oklch(72% 0.027 262)",
+          "oklch(84% 0.023 262)",
+          "oklch(95% 0.019 262)"
+        ],
+        "theme": "dusk"
+      },
+      "plate-band": {
+        "role": "neutral",
+        "displayName": "Plate Slate",
+        "canonical": "#142139",
+        "tonalRamp": [
+          "oklch(15% 0.028 262)",
+          "oklch(26% 0.034 262)",
+          "oklch(38% 0.040 262)",
+          "oklch(49% 0.046 262)",
+          "oklch(61% 0.046 262)",
+          "oklch(72% 0.040 262)",
+          "oklch(84% 0.034 262)",
+          "oklch(95% 0.028 262)"
+        ],
+        "theme": "dusk"
+      },
+      "raised-band": {
+        "role": "neutral",
+        "displayName": "Raised Slate",
+        "canonical": "#1c2d4b",
+        "tonalRamp": [
+          "oklch(15% 0.033 261)",
+          "oklch(26% 0.041 261)",
+          "oklch(38% 0.048 261)",
+          "oklch(49% 0.056 261)",
+          "oklch(61% 0.056 261)",
+          "oklch(72% 0.048 261)",
+          "oklch(84% 0.041 261)",
+          "oklch(95% 0.033 261)"
+        ],
+        "theme": "dusk"
+      },
+      "neatline": {
+        "role": "neutral",
+        "displayName": "Neatline",
+        "canonical": "#2c4166",
+        "tonalRamp": [
+          "oklch(15% 0.039 261)",
+          "oklch(26% 0.048 261)",
+          "oklch(38% 0.056 261)",
+          "oklch(49% 0.065 261)",
+          "oklch(61% 0.065 261)",
+          "oklch(72% 0.056 261)",
+          "oklch(84% 0.048 261)",
+          "oklch(95% 0.039 261)"
+        ],
+        "theme": "dusk"
+      },
+      "chart-text": {
+        "role": "neutral",
+        "displayName": "Chart-Text",
+        "canonical": "#ece6d7",
+        "tonalRamp": [
+          "oklch(15% 0.012 89)",
+          "oklch(26% 0.014 89)",
+          "oklch(38% 0.017 89)",
+          "oklch(49% 0.020 89)",
+          "oklch(61% 0.020 89)",
+          "oklch(72% 0.017 89)",
+          "oklch(84% 0.014 89)",
+          "oklch(95% 0.012 89)"
+        ],
+        "theme": "dusk"
+      },
+      "survey-gray": {
+        "role": "neutral",
+        "displayName": "Survey Gray",
+        "canonical": "#a3afc4",
+        "tonalRamp": [
+          "oklch(15% 0.019 262)",
+          "oklch(26% 0.023 262)",
+          "oklch(38% 0.027 262)",
+          "oklch(49% 0.031 262)",
+          "oklch(61% 0.031 262)",
+          "oklch(72% 0.027 262)",
+          "oklch(84% 0.023 262)",
+          "oklch(95% 0.019 262)"
+        ],
+        "theme": "dusk"
+      },
+      "ember": {
+        "role": "primary",
+        "displayName": "Dusk Ember",
+        "canonical": "#ff8f62",
+        "tonalRamp": [
+          "oklch(15% 0.084 42)",
+          "oklch(26% 0.102 42)",
+          "oklch(38% 0.121 42)",
+          "oklch(49% 0.139 42)",
+          "oklch(61% 0.139 42)",
+          "oklch(72% 0.121 42)",
+          "oklch(84% 0.102 42)",
+          "oklch(95% 0.084 42)"
+        ],
+        "theme": "dusk"
+      },
+      "ember-ink": {
+        "role": "primary",
+        "displayName": "Ember Ink",
+        "canonical": "#1a0d06",
+        "tonalRamp": [
+          "oklch(15% 0.015 51)",
+          "oklch(26% 0.018 51)",
+          "oklch(38% 0.022 51)",
+          "oklch(49% 0.025 51)",
+          "oklch(61% 0.025 51)",
+          "oklch(72% 0.022 51)",
+          "oklch(84% 0.018 51)",
+          "oklch(95% 0.015 51)"
+        ],
+        "theme": "dusk"
+      },
+      "ochre": {
+        "role": "secondary",
+        "displayName": "Survey Ochre",
+        "canonical": "#e0ad62",
+        "tonalRamp": [
+          "oklch(15% 0.062 76)",
+          "oklch(26% 0.076 76)",
+          "oklch(38% 0.090 76)",
+          "oklch(49% 0.104 76)",
+          "oklch(61% 0.104 76)",
+          "oklch(72% 0.090 76)",
+          "oklch(84% 0.076 76)",
+          "oklch(95% 0.062 76)"
+        ],
+        "theme": "dusk"
+      },
+      "sea-green": {
+        "role": "tertiary",
+        "displayName": "Sea Green",
+        "canonical": "#74d8b4",
+        "tonalRamp": [
+          "oklch(15% 0.061 168)",
+          "oklch(26% 0.075 168)",
+          "oklch(38% 0.088 168)",
+          "oklch(49% 0.102 168)",
+          "oklch(61% 0.102 168)",
+          "oklch(72% 0.088 168)",
+          "oklch(84% 0.075 168)",
+          "oklch(95% 0.061 168)"
+        ],
+        "theme": "dusk"
+      },
+      "coral-alarm": {
+        "role": "tertiary",
+        "displayName": "Coral Alarm",
+        "canonical": "#ff7a93",
+        "tonalRamp": [
+          "oklch(15% 0.092 10)",
+          "oklch(26% 0.112 10)",
+          "oklch(38% 0.132 10)",
+          "oklch(49% 0.153 10)",
+          "oklch(61% 0.153 10)",
+          "oklch(72% 0.132 10)",
+          "oklch(84% 0.112 10)",
+          "oklch(95% 0.092 10)"
+        ],
+        "theme": "dusk"
+      },
+      "field-contour": {
+        "role": "neutral",
+        "displayName": "Field Contour",
+        "canonical": "#35507a",
+        "tonalRamp": [
+          "oklch(15% 0.044 259)",
+          "oklch(26% 0.053 259)",
+          "oklch(38% 0.063 259)",
+          "oklch(49% 0.073 259)",
+          "oklch(61% 0.073 259)",
+          "oklch(72% 0.063 259)",
+          "oklch(84% 0.053 259)",
+          "oklch(95% 0.044 259)"
+        ],
+        "theme": "dusk"
+      },
+      "field-index": {
+        "role": "secondary",
+        "displayName": "Index Contour",
+        "canonical": "#c8954f",
+        "tonalRamp": [
+          "oklch(15% 0.060 73)",
+          "oklch(26% 0.074 73)",
+          "oklch(38% 0.087 73)",
+          "oklch(49% 0.100 73)",
+          "oklch(61% 0.100 73)",
+          "oklch(72% 0.087 73)",
+          "oklch(84% 0.074 73)",
+          "oklch(95% 0.060 73)"
+        ],
+        "theme": "dusk"
+      },
+      "field-far": {
+        "role": "neutral",
+        "displayName": "Far Contour",
+        "canonical": "#22375a",
+        "tonalRamp": [
+          "oklch(15% 0.038 260)",
+          "oklch(26% 0.047 260)",
+          "oklch(38% 0.055 260)",
+          "oklch(49% 0.063 260)",
+          "oklch(61% 0.063 260)",
+          "oklch(72% 0.055 260)",
+          "oklch(84% 0.047 260)",
+          "oklch(95% 0.038 260)"
+        ],
+        "theme": "dusk"
+      },
+      "hachure-shade": {
+        "role": "neutral",
+        "displayName": "Hachure Shade",
+        "canonical": "#050b16",
+        "tonalRamp": [
+          "oklch(15% 0.015 259)",
+          "oklch(26% 0.018 259)",
+          "oklch(38% 0.021 259)",
+          "oklch(49% 0.025 259)",
+          "oklch(61% 0.025 259)",
+          "oklch(72% 0.021 259)",
+          "oklch(84% 0.018 259)",
+          "oklch(95% 0.015 259)"
+        ],
+        "theme": "dusk"
+      },
+      "mail-sheet": {
+        "role": "neutral",
+        "displayName": "Mail Sheet",
+        "canonical": "#ffffff",
+        "tonalRamp": [
+          "oklch(15% 0.000 90)",
+          "oklch(26% 0.000 90)",
+          "oklch(38% 0.000 90)",
+          "oklch(49% 0.000 90)",
+          "oklch(61% 0.000 90)",
+          "oklch(72% 0.000 90)",
+          "oklch(84% 0.000 90)",
+          "oklch(95% 0.000 90)"
+        ],
+        "theme": "both"
+      },
+      "day-sunken": {
+        "role": "neutral",
+        "displayName": "Daylight Deep Chart-Water",
+        "canonical": "#ddd5c2",
+        "tonalRamp": [
+          "oklch(15% 0.015 88)",
+          "oklch(26% 0.019 88)",
+          "oklch(38% 0.022 88)",
+          "oklch(49% 0.025 88)",
+          "oklch(61% 0.025 88)",
+          "oklch(72% 0.022 88)",
+          "oklch(84% 0.019 88)",
+          "oklch(95% 0.015 88)"
+        ],
+        "theme": "daylight"
+      },
+      "day-ground": {
+        "role": "neutral",
+        "displayName": "Daylight Chart-Water",
+        "canonical": "#e8e2d3",
+        "tonalRamp": [
+          "oklch(15% 0.012 89)",
+          "oklch(26% 0.015 89)",
+          "oklch(38% 0.017 89)",
+          "oklch(49% 0.020 89)",
+          "oklch(61% 0.020 89)",
+          "oklch(72% 0.017 89)",
+          "oklch(84% 0.015 89)",
+          "oklch(95% 0.012 89)"
+        ],
+        "theme": "daylight"
+      },
+      "day-plate": {
+        "role": "neutral",
+        "displayName": "Daylight Plate Slate",
+        "canonical": "#f5f1e6",
+        "tonalRamp": [
+          "oklch(15% 0.009 90)",
+          "oklch(26% 0.010 90)",
+          "oklch(38% 0.012 90)",
+          "oklch(49% 0.014 90)",
+          "oklch(61% 0.014 90)",
+          "oklch(72% 0.012 90)",
+          "oklch(84% 0.010 90)",
+          "oklch(95% 0.009 90)"
+        ],
+        "theme": "daylight"
+      },
+      "day-raised": {
+        "role": "neutral",
+        "displayName": "Daylight Raised Slate",
+        "canonical": "#fffdf7",
+        "tonalRamp": [
+          "oklch(15% 0.005 91)",
+          "oklch(26% 0.006 91)",
+          "oklch(38% 0.007 91)",
+          "oklch(49% 0.008 91)",
+          "oklch(61% 0.008 91)",
+          "oklch(72% 0.007 91)",
+          "oklch(84% 0.006 91)",
+          "oklch(95% 0.005 91)"
+        ],
+        "theme": "daylight"
+      },
+      "day-neatline": {
+        "role": "neutral",
+        "displayName": "Daylight Neatline",
+        "canonical": "#bcae8e",
+        "tonalRamp": [
+          "oklch(15% 0.026 87)",
+          "oklch(26% 0.032 87)",
+          "oklch(38% 0.038 87)",
+          "oklch(49% 0.044 87)",
+          "oklch(61% 0.044 87)",
+          "oklch(72% 0.038 87)",
+          "oklch(84% 0.032 87)",
+          "oklch(95% 0.026 87)"
+        ],
+        "theme": "daylight"
+      },
+      "day-text": {
+        "role": "neutral",
+        "displayName": "Daylight Chart-Text",
+        "canonical": "#1b2230",
+        "tonalRamp": [
+          "oklch(15% 0.016 264)",
+          "oklch(26% 0.020 264)",
+          "oklch(38% 0.023 264)",
+          "oklch(49% 0.027 264)",
+          "oklch(61% 0.027 264)",
+          "oklch(72% 0.023 264)",
+          "oklch(84% 0.020 264)",
+          "oklch(95% 0.016 264)"
+        ],
+        "theme": "daylight"
+      },
+      "day-muted": {
+        "role": "neutral",
+        "displayName": "Daylight Survey Gray",
+        "canonical": "#4b5466",
+        "tonalRamp": [
+          "oklch(15% 0.018 264)",
+          "oklch(26% 0.022 264)",
+          "oklch(38% 0.026 264)",
+          "oklch(49% 0.030 264)",
+          "oklch(61% 0.030 264)",
+          "oklch(72% 0.026 264)",
+          "oklch(84% 0.022 264)",
+          "oklch(95% 0.018 264)"
+        ],
+        "theme": "daylight"
+      },
+      "day-ember": {
+        "role": "primary",
+        "displayName": "Daylight Dusk Ember",
+        "canonical": "#9f3108",
+        "tonalRamp": [
+          "oklch(15% 0.086 37)",
+          "oklch(26% 0.105 37)",
+          "oklch(38% 0.124 37)",
+          "oklch(49% 0.143 37)",
+          "oklch(61% 0.143 37)",
+          "oklch(72% 0.124 37)",
+          "oklch(84% 0.105 37)",
+          "oklch(95% 0.086 37)"
+        ],
+        "theme": "daylight"
+      },
+      "day-ember-ink": {
+        "role": "primary",
+        "displayName": "Daylight Ember Ink",
+        "canonical": "#fffaf2",
+        "tonalRamp": [
+          "oklch(15% 0.007 80)",
+          "oklch(26% 0.008 80)",
+          "oklch(38% 0.010 80)",
+          "oklch(49% 0.011 80)",
+          "oklch(61% 0.011 80)",
+          "oklch(72% 0.010 80)",
+          "oklch(84% 0.008 80)",
+          "oklch(95% 0.007 80)"
+        ],
+        "theme": "daylight"
+      },
+      "day-ochre": {
+        "role": "secondary",
+        "displayName": "Daylight Survey Ochre",
+        "canonical": "#784a0f",
+        "tonalRamp": [
+          "oklch(15% 0.052 67)",
+          "oklch(26% 0.064 67)",
+          "oklch(38% 0.076 67)",
+          "oklch(49% 0.087 67)",
+          "oklch(61% 0.087 67)",
+          "oklch(72% 0.076 67)",
+          "oklch(84% 0.064 67)",
+          "oklch(95% 0.052 67)"
+        ],
+        "theme": "daylight"
+      },
+      "day-success": {
+        "role": "tertiary",
+        "displayName": "Daylight Sea Green",
+        "canonical": "#17694c",
+        "tonalRamp": [
+          "oklch(15% 0.051 164)",
+          "oklch(26% 0.062 164)",
+          "oklch(38% 0.073 164)",
+          "oklch(49% 0.084 164)",
+          "oklch(61% 0.084 164)",
+          "oklch(72% 0.073 164)",
+          "oklch(84% 0.062 164)",
+          "oklch(95% 0.051 164)"
+        ],
+        "theme": "daylight"
+      },
+      "day-danger": {
+        "role": "tertiary",
+        "displayName": "Daylight Coral Alarm",
+        "canonical": "#a91d45",
+        "tonalRamp": [
+          "oklch(15% 0.098 11)",
+          "oklch(26% 0.120 11)",
+          "oklch(38% 0.141 11)",
+          "oklch(49% 0.163 11)",
+          "oklch(61% 0.163 11)",
+          "oklch(72% 0.141 11)",
+          "oklch(84% 0.120 11)",
+          "oklch(95% 0.098 11)"
+        ],
+        "theme": "daylight"
+      },
+      "day-field-contour": {
+        "role": "neutral",
+        "displayName": "Daylight Field Contour",
+        "canonical": "#b3a179",
+        "tonalRamp": [
+          "oklch(15% 0.033 87)",
+          "oklch(26% 0.040 87)",
+          "oklch(38% 0.048 87)",
+          "oklch(49% 0.055 87)",
+          "oklch(61% 0.055 87)",
+          "oklch(72% 0.048 87)",
+          "oklch(84% 0.040 87)",
+          "oklch(95% 0.033 87)"
+        ],
+        "theme": "daylight"
+      },
+      "day-field-index": {
+        "role": "secondary",
+        "displayName": "Daylight Index Contour",
+        "canonical": "#9c6420",
+        "tonalRamp": [
+          "oklch(15% 0.061 67)",
+          "oklch(26% 0.074 67)",
+          "oklch(38% 0.088 67)",
+          "oklch(49% 0.101 67)",
+          "oklch(61% 0.101 67)",
+          "oklch(72% 0.088 67)",
+          "oklch(84% 0.074 67)",
+          "oklch(95% 0.061 67)"
+        ],
+        "theme": "daylight"
+      },
+      "day-field-far": {
+        "role": "neutral",
+        "displayName": "Daylight Far Contour",
+        "canonical": "#cfc4a8",
+        "tonalRamp": [
+          "oklch(15% 0.022 89)",
+          "oklch(26% 0.027 89)",
+          "oklch(38% 0.032 89)",
+          "oklch(49% 0.037 89)",
+          "oklch(61% 0.037 89)",
+          "oklch(72% 0.032 89)",
+          "oklch(84% 0.027 89)",
+          "oklch(95% 0.022 89)"
+        ],
+        "theme": "daylight"
+      },
+      "day-hachure-shade": {
+        "role": "neutral",
+        "displayName": "Daylight Hachure Shade",
+        "canonical": "#8d7c58",
+        "tonalRamp": [
+          "oklch(15% 0.031 85)",
+          "oklch(26% 0.038 85)",
+          "oklch(38% 0.045 85)",
+          "oklch(49% 0.052 85)",
+          "oklch(61% 0.052 85)",
+          "oklch(72% 0.045 85)",
+          "oklch(84% 0.038 85)",
+          "oklch(95% 0.031 85)"
+        ],
+        "theme": "daylight"
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Big ASCII Lettering",
+        "purpose": "Static page headings and the login wordmark, as # block lettering; fluid to the container, 22px default max (44px on login), never below 9px."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "The subject at the head of a conversation, wide and balanced."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Sender names, empty-state messages, primary buttons, the wordmark."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "The 13px base of the app, 87.5% width, tabular numerals; plain-text mail at 1.625 line height and 68ch."
+      },
+      "data": {
+        "displayName": "Data",
+        "purpose": "Snippets, addresses and filenames at 82% condensed width."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "11px uppercase ochre field labels; also timestamps and count badges in sentence case."
+      }
+    },
+    "shadows": [
+      {
+        "name": "hachure-level-1",
+        "value": "drawn on the field canvas: solid hachure-shade footprint 2 cells right and 1 row below, glyphs graded / : . outward",
+        "purpose": "A page's plate (use:plate={1}). Not a CSS box-shadow."
+      },
+      {
+        "name": "hachure-level-2",
+        "value": "drawn on the field canvas: 3 cells right and 2 rows below",
+        "purpose": "Something lifted above the page, such as the login card (use:plate={2})."
+      },
+      {
+        "name": "occluder",
+        "value": "use:plate={0}: contours fade within 96px, no shadow",
+        "purpose": "Decorative lettering standing on the chart (the login DUSK)."
+      },
+      {
+        "name": "focus-neatline",
+        "value": "outline: 1px solid var(--color-accent); outline-offset: 2px",
+        "purpose": "The single global :focus-visible treatment."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "140ms",
+        "purpose": "Hover and color state changes on controls and rows."
+      },
+      {
+        "name": "duration",
+        "value": "200ms",
+        "purpose": "Default transition."
+      },
+      {
+        "name": "duration-slow",
+        "value": "320ms",
+        "purpose": "Larger state changes."
+      },
+      {
+        "name": "ease-standard",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Exponential ease-out for every transition; no bounce."
+      },
+      {
+        "name": "lettering-lift",
+        "value": "520ms cubic-bezier(0.16, 1, 0.3, 1), 50ms stagger per step",
+        "purpose": "Big ASCII terrace steps slide out from behind the face once on mount; skipped under reduced motion."
+      },
+      {
+        "name": "field-frame-cap",
+        "value": "30fps (24fps under 700px wide)",
+        "purpose": "The contour field drift; one still frame under prefers-reduced-motion, paused in hidden tabs."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "transition-duration and animation-duration 1ms, one iteration",
+        "purpose": "Global prefers-reduced-motion collapse."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "phone-floor",
+        "value": "375px"
+      },
+      {
+        "name": "nav-tight",
+        "value": "420px"
+      },
+      {
+        "name": "sm",
+        "value": "640px"
+      },
+      {
+        "name": "field-24fps",
+        "value": "700px"
+      },
+      {
+        "name": "md",
+        "value": "768px"
+      },
+      {
+        "name": "page-plate-max",
+        "value": "860px"
+      }
+    ],
+    "themes": {
+      "default": "dusk (dark), regardless of prefers-color-scheme",
+      "alternate": "daylight chart via [data-theme='light'], set by the theme toggle; tokens prefixed day- in the frontmatter",
+      "contrast": "every text/background pair >= 4.5:1; dusk minimum 5.54 (coral-alarm on raised-band), daylight minimum 4.55 (day-success on day-sunken)"
+    }
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The one primary action per screen ([ Compose ], [ Send ], login): ember outline over a 10% ember wash that fills on hover.",
+      "html": "<button class=\"ds-btn-primary\"><span aria-hidden=\"true\">[&nbsp;</span>Send<span aria-hidden=\"true\">&nbsp;]</span></button>",
+      "css": ".ds-btn-primary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.8125rem; line-height: 1.3rem; font-weight: 600; padding: 6px 16px; border: 1px solid var(--color-accent, #ff8f62); border-radius: 0; background: color-mix(in srgb, var(--color-accent, #ff8f62) 10%, transparent); color: var(--color-accent, #ff8f62); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: var(--color-accent, #ff8f62); color: var(--color-accent-ink, #1a0d06); } .ds-btn-primary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; } .ds-btn-primary:disabled { border-color: var(--color-border, #2c4166); background: transparent; color: var(--color-text-muted, #a3afc4); cursor: not-allowed; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Search and other secondary controls: a plate-colored face with a neatline; hover turns border and text ember.",
+      "html": "<button class=\"ds-btn-secondary\">Search</button>",
+      "css": ".ds-btn-secondary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; line-height: 1.125rem; padding: 6px 12px; border: 1px solid var(--color-border, #2c4166); border-radius: 0; background: var(--color-surface, #142139); color: var(--color-text-primary, #ece6d7); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { border-color: var(--color-accent, #ff8f62); color: var(--color-accent, #ff8f62); } .ds-btn-secondary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+    },
+    {
+      "name": "Bracketed Action",
+      "kind": "button",
+      "refersTo": "button-bracket",
+      "description": "Reply / Forward / Delete under a message: plain text in ochre brackets; ember on hover, coral for destructive.",
+      "html": "<div class=\"ds-actions\"><a href=\"#\" class=\"ds-action\"><span aria-hidden=\"true\">[</span>Reply<span aria-hidden=\"true\">]</span></a><a href=\"#\" class=\"ds-action\"><span aria-hidden=\"true\">[</span>Forward<span aria-hidden=\"true\">]</span></a><button class=\"ds-action ds-action-danger\"><span aria-hidden=\"true\">[</span>Delete<span aria-hidden=\"true\">]</span></button></div>",
+      "css": ".ds-actions { display: flex; gap: 4px; } .ds-action { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; padding: 4px 8px; background: none; border: 0; text-decoration: none; cursor: pointer; color: var(--color-text-primary, #ece6d7); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action span { color: var(--color-accent-secondary, #e0ad62); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action:hover, .ds-action:hover span { color: var(--color-accent, #ff8f62); } .ds-action-danger { color: var(--color-text-muted, #a3afc4); } .ds-action-danger:hover, .ds-action-danger:hover span { color: var(--color-danger, #ff7a93); } .ds-action:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+    },
+    {
+      "name": "Search Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A ground-colored well with a neatline and an ochre > prompt; the border turns ember on focus.",
+      "html": "<label class=\"ds-search\"><span aria-hidden=\"true\">&gt;</span><input type=\"search\" placeholder=\"search subject or sender\" aria-label=\"Search by subject or sender\"></label>",
+      "css": ".ds-search { display: flex; align-items: center; border: 1px solid var(--color-border, #2c4166); background: var(--color-background, #0b1322); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-search:focus-within { border-color: var(--color-accent, #ff8f62); } .ds-search span { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); padding-left: 10px; font-size: 0.75rem; color: var(--color-accent-secondary, #e0ad62); } .ds-search input { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; flex: 1; min-width: 0; padding: 6px 8px; font-size: 0.8125rem; background: transparent; border: 0; outline: none; color: var(--color-text-primary, #ece6d7); caret-color: var(--color-accent, #ff8f62); } .ds-search input::placeholder { color: var(--color-text-muted, #a3afc4); opacity: 0.85; }"
+    },
+    {
+      "name": "Section Nav",
+      "kind": "nav",
+      "refersTo": "nav-link",
+      "description": "Top-band section links; the current one is bracketed in ochre with aria-current=\"page\".",
+      "html": "<nav class=\"ds-nav\" aria-label=\"Sections\"><a href=\"#\" class=\"ds-nav-link\" aria-current=\"page\">Inbox</a><a href=\"#\" class=\"ds-nav-link\">Contacts</a></nav>",
+      "css": ".ds-nav { display: flex; align-items: center; } .ds-nav-link { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; position: relative; padding: 6px 10px; font-size: 0.75rem; text-decoration: none; color: var(--color-text-muted, #a3afc4); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-nav-link:hover, .ds-nav-link[aria-current='page'] { color: var(--color-text-primary, #ece6d7); } .ds-nav-link[aria-current='page']::before, .ds-nav-link[aria-current='page']::after { position: absolute; top: 6px; color: var(--color-accent-secondary, #e0ad62); } .ds-nav-link[aria-current='page']::before { content: '['; left: 0; } .ds-nav-link[aria-current='page']::after { content: ']'; right: 0; } .ds-nav-link:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+    },
+    {
+      "name": "Filter Tabs",
+      "kind": "chip",
+      "refersTo": "nav-link-active",
+      "description": "All / Unread / Read as links; the active filter is bold chart-text in ochre brackets, the rest reserve the bracket space.",
+      "html": "<nav class=\"ds-tabs\" aria-label=\"Filter threads\"><a href=\"#\" class=\"ds-tab\" aria-current=\"true\"><span aria-hidden=\"true\">[</span>All<span aria-hidden=\"true\">]</span></a><a href=\"#\" class=\"ds-tab\"><span aria-hidden=\"true\"> </span>Unread<span aria-hidden=\"true\"> </span></a><a href=\"#\" class=\"ds-tab\"><span aria-hidden=\"true\"> </span>Read<span aria-hidden=\"true\"> </span></a></nav>",
+      "css": ".ds-tabs { display: flex; gap: 4px; } .ds-tab { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; padding: 4px 8px; font-size: 0.75rem; text-decoration: none; color: var(--color-text-muted, #a3afc4); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-tab span { white-space: pre; color: var(--color-accent-secondary, #e0ad62); } .ds-tab:hover { color: var(--color-text-primary, #ece6d7); } .ds-tab[aria-current='true'] { font-weight: 600; color: var(--color-text-primary, #ece6d7); } .ds-tab:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+    },
+    {
+      "name": "Plate",
+      "kind": "card",
+      "refersTo": "plate",
+      "description": "A square raised plate: plate-band face and 1px neatline. In the app, use:plate draws its hachure shadow on the field; here a static stand-in shows the footprint.",
+      "html": "<div class=\"ds-plate-wrap\"><section class=\"ds-plate\"><p class=\"ds-plate-title\">Local send test</p><p class=\"ds-plate-meta\">1 message</p></section></div>",
+      "css": ".ds-plate-wrap { position: relative; padding: 0 24px 16px 0; } .ds-plate { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; position: relative; z-index: 1; padding: 16px 24px; background: var(--color-surface, #142139); border: 1px solid var(--color-border, #2c4166); border-radius: 0; } .ds-plate-wrap::after { content: '/////////////////////////////////////////'; position: absolute; left: 24px; right: 0; bottom: 0; height: 16px; overflow: hidden; font-family: var(--font-mono, monospace); font-size: 12px; line-height: 16px; white-space: nowrap; color: var(--color-border, #2c4166); } .ds-plate-title { margin: 0; font-size: 0.9375rem; font-weight: 600; font-stretch: 112.5%; color: var(--color-text-primary, #ece6d7); } .ds-plate-meta { margin: 6px 0 0; font-size: 0.75rem; color: var(--color-text-muted, #a3afc4); }"
+    },
+    {
+      "name": "Thread Row",
+      "kind": "custom",
+      "refersTo": "thread-row",
+      "description": "A hairline-divided inbox row: ember * gutter when unread, sender and time, subject, condensed muted snippet; lifts to raised-band on hover.",
+      "html": "<a href=\"#\" class=\"ds-row\"><span class=\"ds-row-mark\" aria-hidden=\"true\">*</span><span class=\"ds-row-main\"><span class=\"ds-row-head\"><span class=\"ds-row-sender\">Unread Sender</span><time class=\"ds-row-time\">10m ago</time></span><span class=\"ds-row-subject\">f03-demo unread thread</span><span class=\"ds-row-snippet\">This one is unread.</span></span></a>",
+      "css": ".ds-row { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; display: grid; grid-template-columns: 1.5rem minmax(0, 1fr); padding: 12px 16px; border-bottom: 1px solid color-mix(in srgb, var(--color-border, #2c4166) 70%, transparent); text-decoration: none; color: var(--color-text-primary, #ece6d7); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-row:hover { background: var(--color-raised, #1c2d4b); } .ds-row:focus-visible { background: var(--color-raised, #1c2d4b); outline: 1px solid var(--color-accent, #ff8f62); outline-offset: -2px; } .ds-row-mark { text-align: center; font-weight: 700; font-size: 0.8125rem; color: var(--color-accent, #ff8f62); } .ds-row-main { display: flex; flex-direction: column; gap: 4px; min-width: 0; } .ds-row-head { display: flex; align-items: baseline; gap: 12px; } .ds-row-sender { flex: 1; font-size: 0.8125rem; font-weight: 600; } .ds-row-time { font-size: 0.6875rem; } .ds-row-subject { font-size: 0.8125rem; font-weight: 500; } .ds-row-snippet { font-size: 0.75rem; font-stretch: 82%; color: var(--color-text-muted, #a3afc4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }"
+    },
+    {
+      "name": "Big ASCII Lettering",
+      "kind": "custom",
+      "refersTo": null,
+      "description": "Decorative 5-row # block lettering with ochre : and muted . terrace steps; always aria-hidden beside sr-only words.",
+      "html": "<h1 class=\"ds-big\"><span class=\"ds-sr\">Inbox</span><span class=\"ds-big-art\" aria-hidden=\"true\"><pre class=\"ds-big-l ds-big-2\">  .  .   .\n</pre><pre class=\"ds-big-l ds-big-1\"> :   :\n</pre><pre class=\"ds-big-l ds-big-f\">###  #   #\n #   ##  #\n #   # # #\n #   #  ##\n###  #   #</pre></span></h1>",
+      "css": ".ds-big { margin: 0; } .ds-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } .ds-big-art { display: grid; font-size: 22px; line-height: 0.92; font-stretch: 112.5%; } .ds-big-l { grid-area: 1 / 1; margin: 0; font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 112.5%; font-size: inherit; line-height: inherit; font-weight: 300; white-space: pre; } .ds-big-2 { color: color-mix(in srgb, var(--color-text-muted, #a3afc4) 60%, transparent); transform: translate(1.62em, 1.84em); } .ds-big-1 { color: var(--color-accent-secondary, #e0ad62); transform: translate(0.81em, 0.92em); } .ds-big-f { font-weight: 700; color: var(--color-text-primary, #ece6d7); }"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Contour Chart at Dusk",
+    "overview": "The app is a topographic sheet seen in the last light. A live ASCII contour field drifts behind everything, and every piece of the interface is a landform standing on it: square plates on a hypsometric ramp, each band one elevation higher than what it sits on, casting ASCII hachure shadows down and to the right. Depth is drawn the way cartographers draw it, in characters, never with soft shadows or 3D.\n\nThe ornament is all characters: contour glyphs, block lettering in `#`, terrace steps in `:` and `.`, `+` registration marks, `[ ]` brackets around actions and the current state. The type is one variable monospace whose width carries the voice: condensed for dense data, normal-narrow for reading, wide for display. The density is that of a working tool (Operate mode): a 13px body, hairline neatlines, rows that say sender, subject and snippet and nothing else. The moving land says the place is alive; it never asks for attention.\n\nDusk is the default and the product's name, whatever the OS prefers. A daylight chart (warm paper, sepia field) is the explicit alternative behind the theme toggle. The only thing that breaks the chart on purpose is the mail itself: third-party HTML sits on a white sheet set into the chart, in a sandboxed frame.",
+    "keyCharacteristics": [
+      "An animated two-layer ASCII contour field behind every screen, aware of the plates above it.",
+      "Square plates on a four-band elevation ramp, with drawn hachure shadows instead of box shadows.",
+      "One family, Martian Mono, voiced by width (82%, 87.5%, 112.5%).",
+      "Big extruded ASCII lettering for page headings, always decorative and paired with real words.",
+      "Ember for unread and the primary action, ochre for legends and brackets, nothing else in color.",
+      "Every text/background pair at least 4.5:1 in both themes (the dusk minimum is 5.54)."
+    ],
+    "rules": [
+      {
+        "name": "The Hypsometric Rule",
+        "body": "A surface's color is its elevation: sunken < ground < plate < raised. Anything lifted is one band higher than what it sits on; no surface takes a color from outside the ramp.",
+        "section": "colors"
+      },
+      {
+        "name": "The Ember Is Rare Rule",
+        "body": "Ember means \"unread\" or \"do this\". It appears on the unread marker and count, the one primary action per screen, focus, selection and hover; it never fills a block at rest.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Sheet Rule",
+        "body": "Mail HTML stays on a white sheet in a sandboxed frame in both themes, set into the chart with a neatline. Third-party mail assumes a white page; the app's styling stops at the frame.",
+        "section": "colors"
+      },
+      {
+        "name": "The 4.5 Floor Rule",
+        "body": "Every text/background pair is at least 4.5:1 in both themes (dusk minimum 5.54, daylight minimum 4.55). Recheck any new pair before it ships.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Family Rule",
+        "body": "Martian Mono only. Voice changes by width (82% data, 87.5% body, 112.5% display) and weight, never by a second family.",
+        "section": "typography"
+      },
+      {
+        "name": "The Lettering Is Decor Rule",
+        "body": "Big ASCII lettering is `aria-hidden`, and the real words sit beside it in an `sr-only` span inside the heading. It is for static page names only, never dynamic text. It never drops below 9px a glyph: a word that would have to stacks over two lines at a syllable `split` (`COM` / `POSE`).",
+        "section": "typography"
+      },
+      {
+        "name": "The Drawn Depth Rule",
+        "body": "Elevation comes from the ramp color plus the field's hachures via `use:plate`. Never add a CSS box shadow, blur glow or gradient to lift something.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Open Ground Rule",
+        "body": "The ground color lives on `<html>`, and the field is a fixed canvas at `-z-10`. No page, shell or body element may paint a full-page background, or the field disappears.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Neatline Rule",
+        "body": "Corners are 0 and every edge is a 1px line. No rounded corners, pills or circles, anywhere.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "**Do** put every page's content on a square plate registered with `use:plate={1}`, and lift only what truly stands higher to `use:plate={2}`.",
+      "**Do** mark the current state and actions with ASCII brackets (`[Inbox]`, `[All]`, `[Reply]`), brackets `aria-hidden` and ochre.",
+      "**Do** make the primary action an ember outline over a 10% ember wash that fills on hover: `[ Compose ]`, `[ Send ]`.",
+      "**Do** pair every big ASCII heading with an `sr-only` span carrying the real words, and pass a syllable `split` for words that may stack.",
+      "**Do** use the 82% condensed width for snippets, addresses and filenames, and 112.5% only for display.",
+      "**Do** keep dusk as the default whatever the OS prefers, and recheck 4.5:1 for every new text/background pair in both themes.",
+      "**Do** keep transitions at 140ms to 320ms on `cubic-bezier(0.16, 1, 0.3, 1)`, and put any indefinite animation behind `motion-safe`."
+    ],
+    "donts": [
+      "**Don't** use CSS box shadows, glows or gradients for depth; the field draws the hachures.",
+      "**Don't** round any corner or use pills and circles.",
+      "**Don't** fill a button with solid ember at rest.",
+      "**Don't** paint a full-page background on a page, the shell or the body; the ground lives on `<html>`.",
+      "**Don't** set dynamic text (subjects, names) in big ASCII lettering.",
+      "**Don't** restyle mail HTML into the dark theme; it stays on its white sheet in the sandboxed frame.",
+      "**Don't** add a second typeface, or icon fonts and SVG icons where a character will do."
+    ]
+  }
+}

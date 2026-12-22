@@ -33,3 +33,6 @@ vite.config.ts.timestamp-*
 
 # Local Claude Code agent config/state
 /.claude/
+
+# impeccable runtime cache (the surface briefs, design.json and config are committed)
+/.impeccable/hook.cache.json

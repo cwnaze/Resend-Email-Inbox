@@ -141,7 +141,7 @@
 </script>
 
 <div class="flex flex-col gap-1">
-	<label for={name} class="font-mono text-xs text-text-muted">
+	<label for={name} class="text-2xs tracking-wide text-accent-secondary uppercase">
 		{label}{#if required}<span aria-hidden="true"> *</span>{/if}
 	</label>
 
@@ -184,7 +184,7 @@
 				// (Tab away, click elsewhere) must close the popup.
 				close();
 			}}
-			class="w-full rounded border border-border bg-surface px-2.5 py-1.5 font-mono text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger"
+			class="w-full border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger"
 		/>
 
 		{#if suggestions.length > 0}
@@ -197,7 +197,7 @@
 				id={listboxId}
 				role="listbox"
 				aria-label="{label} contact suggestions"
-				class="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto rounded border border-border bg-surface py-1"
+				class="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto border border-border bg-surface py-1"
 			>
 				{#each suggestions as contact, index (contact.email)}
 					<li
@@ -214,7 +214,7 @@
 							choose(contact);
 						}}
 					>
-						<span class="block font-mono text-xs text-text-primary">{contact.email}</span>
+						<span class="block text-xs text-text-primary">{contact.email}</span>
 						{#if contact.name}
 							<span class="block text-xs text-text-muted">{contact.name}</span>
 						{/if}
@@ -230,6 +230,6 @@
 			convention (`docs/notes/ui.md`): the field's own label and value must not
 			get swept into the announcement.
 		-->
-		<p id="{name}-error" role="alert" class="font-sans text-sm text-danger">{error}</p>
+		<p id="{name}-error" role="alert" class="text-sm text-danger">{error}</p>
 	{/if}
 </div>

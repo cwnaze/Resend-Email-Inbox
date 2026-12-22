@@ -2,14 +2,13 @@
 	/**
 	 * One thread in the inbox list (US-F01).
 	 *
-	 * Per the design system: a thin 1px divider rather than a card with a
-	 * shadow, sender/subject in the humanist sans, and snippet + timestamp in
-	 * the monospace face (the Dusk Terminal signature detail, prd-ui-ux FR-2).
+	 * A row on the inbox plate (DESIGN.md): sender and time on the first line,
+	 * subject on the second, the snippet condensed and muted on the third. A
+	 * hairline divider, not a card.
 	 *
-	 * Read threads render in the muted tone and unread ones in the primary tone
-	 * at a heavier weight, with a sage accent dot in the gutter (US-F02). The
-	 * dot's slot is reserved on read rows too, so a read row's text doesn't
-	 * shift left relative to an unread one.
+	 * Unread threads carry an ember `*` in the gutter and full-weight text;
+	 * read threads step down to the muted tone (US-F02). The gutter keeps its
+	 * width either way, so marking a thread read never shifts its text.
 	 */
 	import { resolve } from '$app/paths';
 	import { relativeTime } from '$lib/inbox/format';
@@ -36,36 +35,30 @@
 
 <!--
 	`preload-data="tap"` overrides the app-wide `hover` default from `app.html`
+	on pur<!--
+	`preload-data="tap"` overrides the app-wide `hover` default from `app.html`
 	on purpose: this link's load marks the thread read (US-F02), so preloading
 	on hover would clear the unread state of every row the pointer crosses.
 -->
 <a
 	href={resolve('/(app)/inbox/[threadId]', { threadId: thread.id })}
 	data-sveltekit-preload-data="tap"
-	class="flex gap-2 border-b border-border px-4 py-3 transition-colors duration-fast ease-standard hover:bg-surface focus-visible:bg-surface focus-visible:outline-none"
+	class="row group grid grid-cols-[1.5rem_minmax(0,1fr)] border-b border-border/70 px-2 py-3 transition-colors duration-fast ease-standard hover:bg-raised focus-visible:bg-raised focus-visible:outline-offset-[-2px] sm:px-4"
 >
-	<!--
-		The gutter keeps its width whether or not the dot is drawn, so switching a
-		row from unread to read doesn't shift its text sideways.
-	-->
-	<span class="mt-1.5 h-2 w-2 shrink-0" aria-hidden="true">
-		<!--
-			`rounded-[50%]` rather than `rounded-full`: this app overrides the whole
-			Tailwind radius namespace to 2-4px (see `layout.css`), so `rounded-full`
-			would render a barely-rounded square here.
-		-->
-		{#if !thread.isRead}
-			<span class="block h-2 w-2 rounded-[50%] bg-accent"></span>
-		{/if}
+	<span class="pt-px text-center text-sm font-bold text-accent" aria-hidden="true">
+		{#if !thread.isRead}*{:else}<span
+				class="text-border transition-colors duration-fast ease-standard group-hover:text-text-muted"
+				>.</span
+			>{/if}
 	</span>
 
-	<div class="min-w-0 flex-1">
-		<!-- The dot is decorative, so the unread state needs a text equivalent too. -->
+	<div class="min-w-0">
+		<!-- The marker is decorative, so the unread state needs a text equivalent too. -->
 		{#if !thread.isRead}
 			<span class="sr-only">Unread.</span>
 		{/if}
 
-		<div class="flex items-baseline gap-2">
+		<div class="flex items-baseline gap-3">
 			<span
 				title={thread.senderEmail}
 				class="min-w-0 flex-1 truncate text-sm {thread.isRead
@@ -75,18 +68,21 @@
 				{thread.sender}
 			</span>
 			{#if thread.messageCount > 1}
-				<span class="shrink-0 font-mono text-xs text-text-muted">{thread.messageCount}</span>
+				<span
+					class="shrink-0 border border-border px-1 text-2xs text-text-muted"
+					title="{thread.messageCount} messages">{thread.messageCount}</span
+				>
 			{/if}
 			<time
 				datetime={thread.lastMessageAt.toISOString()}
-				class="shrink-0 font-mono text-xs text-text-muted"
+				class="shrink-0 text-2xs text-text-muted {thread.isRead ? '' : 'text-text-primary'}"
 			>
 				{timestamp}
 			</time>
 		</div>
 
 		<p
-			class="mt-0.5 truncate text-sm {thread.isRead
+			class="mt-1 truncate text-sm {thread.isRead
 				? 'text-text-muted'
 				: 'font-medium text-text-primary'}"
 		>
@@ -94,7 +90,7 @@
 		</p>
 
 		{#if thread.snippet}
-			<p class="mt-1 truncate font-mono text-xs text-text-muted">
+			<p class="mt-1 truncate text-xs text-text-muted stretch-condensed">
 				{thread.snippet}
 			</p>
 		{/if}

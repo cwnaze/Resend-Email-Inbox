@@ -11,8 +11,8 @@
 	const indices = $derived(Array.from({ length: rows }, (_, i) => i));
 </script>
 
-<div class="flex flex-col gap-2" role="status" aria-label="Loading">
+<div class="flex flex-col" role="status" aria-label="Loading">
 	{#each indices as i (i)}
-		<div class="h-12 rounded bg-surface motion-safe:animate-pulse"></div>
+		<div class="h-12 border-b border-border/70 bg-raised/60 motion-safe:animate-pulse"></div>
 	{/each}
 </div>

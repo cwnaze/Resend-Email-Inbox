@@ -161,8 +161,10 @@
 	}
 </script>
 
-<div class="flex flex-col gap-1">
-	<span class="font-mono text-xs text-text-muted">Attachments</span>
+<!-- `relative`: contains the sr-only (absolute) file input, which otherwise escapes the scrolling
+	`<main>` and makes the whole document taller than the viewport. -->
+<div class="relative flex flex-col gap-1">
+	<span class="text-2xs tracking-wide text-accent-secondary uppercase">Attachments</span>
 
 	<!--
 		A drop target that is also a plain button, not a bare drop zone: drag and
@@ -180,7 +182,7 @@
 		}}
 		ondragleave={() => (dragging = false)}
 		ondrop={onDrop}
-		class="flex items-center gap-3 rounded border border-dashed px-2.5 py-3 transition-colors duration-fast ease-standard {dragging
+		class="flex items-center gap-3 border border-dashed px-2.5 py-3 transition-colors duration-fast ease-standard {dragging
 			? 'border-accent bg-accent/10'
 			: 'border-border bg-surface'}"
 	>
@@ -188,11 +190,11 @@
 			id="attach-button"
 			type="button"
 			onclick={() => input?.click()}
-			class="rounded border border-border bg-background px-2.5 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent focus-visible:outline-none"
+			class="shrink-0 border border-border bg-background px-2.5 py-1 text-xs whitespace-nowrap text-text-muted transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent"
 		>
 			+ Attach
 		</button>
-		<span class="font-sans text-sm text-text-muted">
+		<span class="text-sm text-text-muted">
 			or drop files here — up to {formatFileSize(MAX_ATTACHMENT_TOTAL_BYTES)} in total
 		</span>
 		<input
@@ -208,7 +210,7 @@
 	{#if items.length > 0}
 		<ul class="mt-1 flex flex-col gap-1">
 			{#each items as item (item.id)}
-				<li class="flex items-baseline gap-2 font-mono text-xs text-text-primary">
+				<li class="flex items-baseline gap-2 text-xs text-text-primary">
 					<span class="min-w-0 break-all">{item.filename}</span>
 					<span class="shrink-0 text-text-muted">{formatFileSize(item.sizeBytes)}</span>
 					{#if item.status === 'uploading'}
@@ -226,7 +228,7 @@
 						type="button"
 						onclick={() => remove(item)}
 						aria-label="Remove {item.filename}"
-						class="ml-auto shrink-0 rounded border border-transparent px-1 text-danger transition-colors duration-fast ease-standard hover:border-danger focus-visible:border-danger focus-visible:outline-none"
+						class="ml-auto shrink-0 border border-transparent px-1 text-danger transition-colors duration-fast ease-standard hover:border-danger focus-visible:border-danger focus-visible:outline-none"
 					>
 						Remove
 					</button>
@@ -236,7 +238,7 @@
 	{/if}
 
 	{#if listError}
-		<p role="alert" class="font-sans text-sm text-danger">{listError}</p>
+		<p role="alert" class="text-sm text-danger">{listError}</p>
 	{/if}
 
 	<!--

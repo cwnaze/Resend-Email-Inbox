@@ -7,8 +7,8 @@
 	 * 302s to it, so this component holds no URL that can expire and needs no
 	 * JavaScript to work.
 	 *
-	 * Metadata face (monospace) per the thread view's design conventions: a
-	 * filename and a byte count are metadata, not prose.
+	 * Condensed, like the other metadata: a filename and a byte count are data,
+	 * not prose.
 	 */
 	import { resolve } from '$app/paths';
 
@@ -35,11 +35,11 @@
 	with.
 -->
 <section
-	class="mt-4 max-w-[72ch] border-t border-border pt-3"
+	class="mt-5 max-w-[68ch] border border-border/70 bg-sunken/50 px-3 py-2.5"
 	data-sveltekit-reload
 	aria-label="Attachments"
 >
-	<h4 class="font-mono text-xs text-text-muted">
+	<h4 class="text-2xs tracking-wide text-accent-secondary uppercase">
 		{attachments.length}
 		{attachments.length === 1 ? 'attachment' : 'attachments'}
 	</h4>
@@ -52,15 +52,16 @@
 						threadId,
 						attachmentId: attachment.id
 					})}
-					class="group flex items-baseline gap-2 rounded-sm font-mono text-xs text-text-primary transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-none"
+					class="group flex items-baseline gap-2 text-xs text-text-primary stretch-condensed transition-colors duration-fast ease-standard hover:text-accent"
 				>
 					<!--
 						`break-all` because a filename is not prose and can be one long
 						unbroken token; `min-w-0` so it can actually shrink inside the flex row
 						rather than forcing horizontal scroll.
 					-->
+					<span class="shrink-0 text-text-muted" aria-hidden="true">=&gt;</span>
 					<span
-						class="min-w-0 break-all underline decoration-border underline-offset-2 group-hover:decoration-accent"
+						class="min-w-0 break-all underline decoration-border underline-offset-4 group-hover:decoration-accent"
 					>
 						{attachment.filename}
 					</span>

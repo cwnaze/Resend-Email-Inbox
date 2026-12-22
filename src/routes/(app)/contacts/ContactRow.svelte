@@ -72,13 +72,16 @@
 	<form
 		method="POST"
 		action={saveAction}
-		class="flex flex-wrap items-center gap-3 border-b border-border px-4 py-3"
+		class="flex flex-wrap items-center gap-3 border-b border-border/70 px-4 py-3 sm:px-6"
 	>
 		<input type="hidden" name="id" value={contact.id} />
 
 		<div class="min-w-0 flex-1">
-			<label class="block text-xs text-text-muted" for={`contact-name-${contact.id}`}>
-				Name for <span class="font-mono">{contact.email}</span>
+			<label
+				class="block text-2xs tracking-wide text-accent-secondary uppercase"
+				for={`contact-name-${contact.id}`}
+			>
+				Name for <span>{contact.email}</span>
 			</label>
 			<!-- svelte-ignore a11y_autofocus -->
 			<input
@@ -90,38 +93,38 @@
 				maxlength={maxNameLength}
 				value={fieldValue}
 				placeholder="Leave blank to show the address"
-				class="mt-1 w-full rounded-sm border border-border bg-surface px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
+				class="mt-1 w-full border border-border bg-surface px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
 			/>
 			{#if errorMessage}
-				<p role="alert" class="mt-1 font-sans text-xs text-danger">{errorMessage}</p>
+				<p role="alert" class="mt-1 text-xs text-danger">{errorMessage}</p>
 			{/if}
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
 			<button
 				type="submit"
-				class="rounded-sm border border-accent px-2 py-1 font-mono text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-background"
+				class="border border-accent px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink"
 			>
 				Save
 			</button>
 			<a
 				href={contactsHref}
-				class="rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
+				class="px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
 			>
 				Cancel
 			</a>
 		</div>
 	</form>
 {:else}
-	<div class="flex items-baseline gap-3 border-b border-border px-4 py-3">
+	<div class="flex items-baseline gap-4 border-b border-border/70 px-4 py-3 sm:gap-6 sm:px-6">
 		<div class="min-w-0 flex-1">
 			<p class="truncate text-sm font-medium text-text-primary">{contact.displayName}</p>
 			{#if showsEmailSeparately}
-				<p class="mt-0.5 truncate font-mono text-xs text-text-muted">{contact.email}</p>
+				<p class="mt-0.5 truncate text-xs text-text-muted">{contact.email}</p>
 			{/if}
 		</div>
 
-		<div class="shrink-0 text-right font-mono text-xs text-text-muted">
+		<div class="shrink-0 text-right text-xs text-text-muted">
 			<p>
 				{contact.messageCount}
 				{contact.messageCount === 1 ? 'message' : 'messages'}
@@ -136,7 +139,7 @@
 		<a
 			href={editHref}
 			aria-label={`Edit ${contact.displayName}`}
-			class="shrink-0 rounded-sm px-2 py-1 font-mono text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-1 focus-visible:outline-accent"
+			class="shrink-0 px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-1 focus-visible:outline-accent"
 		>
 			Edit
 		</a>
