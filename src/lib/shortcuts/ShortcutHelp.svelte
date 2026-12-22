@@ -75,11 +75,11 @@
 			</h2>
 			<button
 				type="button"
-				class="close"
+				class="act act-quiet shrink-0"
 				onclick={() => (shortcutHelp.open = false)}
 				aria-label="Close keyboard shortcuts"
 			>
-				<span aria-hidden="true">[</span>esc<span aria-hidden="true">]</span>
+				esc
 			</button>
 		</header>
 		<p class="px-4 pt-3 pb-4 text-xs text-text-muted sm:px-6">
@@ -93,8 +93,8 @@
 				<section class:wide={group.scope === 'global'}>
 					<h3 class="label">{group.title}</h3>
 					<dl class="rows" class:two={group.scope === 'global'}>
-						{#each group.items as item (item.id)}
-							<div class="row">
+						{#each group.items as item, r (item.id)}
+							<div class="row" style="--r: {r}">
 								<dt class="keys">
 									{#each item.keys as combo, c (combo)}
 										{#if c > 0}<span class="or">or</span>{/if}
@@ -154,7 +154,19 @@
 	}
 	@media (prefers-reduced-motion: no-preference) {
 		.help[open] .face {
-			animation: settle 200ms cubic-bezier(0.16, 1, 0.3, 1);
+			animation: settle var(--duration-slow) var(--ease-standard);
+		}
+		/* The shadow lands with the plate: it inks in a beat behind the face. */
+		.help[open] .hachure {
+			animation: fade-in var(--duration-slow) var(--ease-standard) 60ms backwards;
+		}
+		.help[open]::backdrop {
+			animation: fade-in var(--duration) linear;
+		}
+		/* The legend is printed onto the plate a row at a time, capped. */
+		.help[open] .row {
+			animation: row-settle var(--duration-enter) var(--ease-standard) backwards;
+			animation-delay: calc(120ms + min(var(--r, 0), 12) * 18ms);
 		}
 	}
 	/* The plate settles onto its shadow: it starts a hair up and left, where the light comes from. */
@@ -163,20 +175,6 @@
 			transform: translate(-6px, -6px);
 			opacity: 0;
 		}
-	}
-	.close {
-		flex-shrink: 0;
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-muted);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.close span {
-		color: var(--color-accent-secondary);
-	}
-	.close:hover,
-	.close:hover span {
-		color: var(--color-accent);
 	}
 	.label {
 		margin-bottom: 0.5rem;
@@ -222,6 +220,21 @@
 		line-height: 1.25rem;
 		text-align: center;
 		color: var(--color-text-primary);
+	}
+	/* A legend row answers the pointer: its keys lift a hair and warm, like a key about to be hit. */
+	kbd {
+		transition:
+			border-color var(--duration-fast) var(--ease-standard),
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-fast) var(--ease-quart);
+	}
+	.row:hover kbd {
+		border-color: var(--color-accent-secondary);
+		color: var(--color-accent-secondary);
+		transform: translateY(-1px);
+	}
+	.row dd {
+		transition: color var(--duration-fast) var(--ease-standard);
 	}
 	.or {
 		font-size: var(--text-2xs);

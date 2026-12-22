@@ -17,6 +17,7 @@
 	import ConfirmAction from '../ConfirmAction.svelte';
 	import NewInThreadNotice from './NewInThreadNotice.svelte';
 	import { plate } from '$lib/ascii/plate';
+	import { reveal } from '$lib/motion';
 	import { mailboxLabel, mailboxSearch } from '$lib/inbox/mailbox';
 	import { THREAD_ID_FIELD, threadActionSearch, type ThreadOp } from '$lib/inbox/thread-ops';
 	import { enhanceThreadOp } from '$lib/inbox/thread-action-client';
@@ -49,12 +50,9 @@
 	each casting its hachure shadow on the field between them.
 -->
 <section class="mx-auto flex w-full max-w-[860px] flex-col gap-7 px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
-	<header use:plate={1} class="plate px-4 py-4 sm:px-6 sm:py-5">
-		<a
-			href={backHref}
-			class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-		>
-			<span aria-hidden="true">&lt;--&nbsp;</span>{mailboxLabel(data.mailbox)}
+	<header use:plate={1} class="enter-plate plate px-4 py-4 sm:px-6 sm:py-5">
+		<a href={backHref} class="link-hachure text-xs">
+			<span aria-hidden="true" class="arrow">&lt;--&nbsp;</span>{mailboxLabel(data.mailbox)}
 		</a>
 		<h1
 			class="mt-3 text-base leading-snug font-semibold text-balance text-text-primary stretch-wide"
@@ -72,8 +70,8 @@
 		{#snippet threadAction(op: ThreadOp, word: string, tone: '' | 'danger' = '')}
 			<form method="POST" action={actionFor(op)} use:enhance={enhanceFor(op)}>
 				<input type="hidden" name={THREAD_ID_FIELD} value={data.threadId} />
-				<button type="submit" class="action {tone}">
-					<span aria-hidden="true">[</span>{word}<span aria-hidden="true">]</span>
+				<button type="submit" class="act {tone === 'danger' ? 'act-quiet act-danger' : ''}">
+					{word}
 				</button>
 			</form>
 		{/snippet}
@@ -112,9 +110,10 @@
 				{@render threadAction('markUnread', 'Mark unread')}
 				<form method="POST" action={actionFor(starOp)} use:enhance={enhanceFor(starOp)}>
 					<input type="hidden" name={THREAD_ID_FIELD} value={data.threadId} />
-					<button type="submit" class="action star" aria-pressed={data.isStarred}>
-						<span aria-hidden="true">[</span><span class="flag" aria-hidden="true">|&gt;&nbsp;</span
-						>{data.isStarred ? 'Starred' : 'Star'}<span aria-hidden="true">]</span>
+					<button type="submit" class="act star" aria-pressed={data.isStarred}>
+						<span class="flag" aria-hidden="true">|&gt;&nbsp;</span>{data.isStarred
+							? 'Starred'
+							: 'Star'}
 					</button>
 				</form>
 			{/if}
@@ -124,40 +123,30 @@
 	<!-- "1 new message in this conversation [Show]" (US-M08): never refreshed under the reader. -->
 	<NewInThreadNotice threadId={data.threadId} shown={data.messages.length} />
 
-	{#each data.messages as message (message.id)}
-		<ThreadMessage threadId={data.threadId} {message} />
+	<!-- Each message plate lands after the one above it (the first few in a short stagger), and
+	     those below the fold land as they scroll into view. -->
+	{#each data.messages as message, i (message.id)}
+		<div class="enter-plate" style="--i: {Math.min(i + 1, 3)}" use:reveal>
+			<ThreadMessage threadId={data.threadId} {message} />
+		</div>
 	{/each}
 </section>
 
 <style>
-	.action {
-		display: inline-block;
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-primary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover,
-	.action:hover span {
-		color: var(--color-accent);
-	}
-	.action.danger {
-		color: var(--color-text-muted);
-	}
-	.action.danger:hover,
-	.action.danger:hover span {
-		color: var(--color-danger);
-	}
 	/* The flag ghosts in neatline until the thread is starred, as in the list. */
-	.action.star .flag {
+	.star .flag {
+		display: inline-block;
 		color: var(--color-border);
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
 	}
-	.action.star[aria-pressed='true'] .flag,
-	.action.star:hover .flag {
+	.star:is(:hover, :focus-visible) .flag {
 		color: var(--color-accent-secondary);
+		transform: translateY(-1px);
+	}
+	.star[aria-pressed='true'] .flag {
+		color: var(--color-accent-secondary);
+		animation: plant var(--duration-slow) var(--ease-standard);
 	}
 </style>

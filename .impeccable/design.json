@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-22T13:08:39+00:00",
+  "generatedAt": "2026-12-22T14:39:02+00:00",
   "title": "Design System: dusk // inbox",
   "extensions": {
     "colorMeta": {},
@@ -54,6 +54,11 @@
     ],
     "motion": [
       {
+        "name": "duration-instant",
+        "value": "90ms",
+        "purpose": "Press feedback: a face sinking toward its shadow, brackets snapping shut."
+      },
+      {
         "name": "duration-fast",
         "value": "140ms",
         "purpose": "Hover and color state changes on controls and rows."
@@ -61,22 +66,62 @@
       {
         "name": "duration",
         "value": "200ms",
-        "purpose": "Default transition."
+        "purpose": "Routine change: the primary fill being inked, a slip unfolding, a plate's face fading in."
       },
       {
         "name": "duration-slow",
         "value": "320ms",
-        "purpose": "Larger state changes."
+        "purpose": "A scroll reveal, an overlay, the hachure underline drawing, the theme cross-fade."
+      },
+      {
+        "name": "duration-enter",
+        "value": "420ms",
+        "purpose": "A row printed onto a plate."
+      },
+      {
+        "name": "duration-focal",
+        "value": "620ms",
+        "purpose": "A plate landing with its hachure shadow settling from two levels higher; the field surfacing."
       },
       {
         "name": "ease-standard",
         "value": "cubic-bezier(0.16, 1, 0.3, 1)",
-        "purpose": "Exponential ease-out for every transition; no bounce."
+        "purpose": "Exponential ease-out for every arrival; no bounce."
       },
       {
-        "name": "lettering-lift",
-        "value": "520ms cubic-bezier(0.16, 1, 0.3, 1), 50ms stagger per step",
-        "purpose": "Big ASCII terrace steps slide out from behind the face once on mount; skipped under reduced motion."
+        "name": "ease-quart",
+        "value": "cubic-bezier(0.25, 1, 0.5, 1)",
+        "purpose": "Hover glides: brackets breathing, fills inking, arrows stepping."
+      },
+      {
+        "name": "ease-exit",
+        "value": "cubic-bezier(0.7, 0, 0.84, 0)",
+        "purpose": "Leaving: the old page lifting off in a route change."
+      },
+      {
+        "name": "stagger",
+        "value": "26ms per row, capped at 10 steps and the first 16 rows",
+        "purpose": "Rows arriving on a plate; Load more staggers from its own first row."
+      },
+      {
+        "name": "lettering-ink",
+        "value": "steps(columns) clip over 280-520ms, then terraces 520ms with 50ms stagger",
+        "purpose": "The page's focal moment: big lettering inked column by column over a + pencil draft, terraces sliding out behind it."
+      },
+      {
+        "name": "plate-land",
+        "value": "translate(-4px, -8px) to 0 over 620ms, fade 200ms; shadow lift 2 levels to 0",
+        "purpose": "A plate coming down onto the chart toward its shadow (.enter-plate)."
+      },
+      {
+        "name": "scroll-reveal",
+        "value": "opacity 0 and 8px low to rest over 320ms, 30ms batch stagger, 32px early",
+        "purpose": "Content below the fold rising into view once (use:reveal, one shared IntersectionObserver)."
+      },
+      {
+        "name": "route-change",
+        "value": "view transition of <main>: old page off in 130ms (fade, 3px right, 6px down)",
+        "purpose": "Continuity between routes; the bands and field stay live; same-page changes get none."
       },
       {
         "name": "field-frame-cap",
@@ -85,8 +130,8 @@
       },
       {
         "name": "reduced-motion",
-        "value": "transition-duration and animation-duration 1ms, one iteration",
-        "purpose": "Global prefers-reduced-motion collapse."
+        "value": "entrances become a 200ms fade in place; no reveal wait, view transition or ink sweep; hover keeps color",
+        "purpose": "Movement goes, meaning stays."
       }
     ],
     "breakpoints": [
@@ -126,25 +171,25 @@
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The one primary action per screen ([ Compose ], [ Send ], login): ember outline over a 10% ember wash that fills on hover.",
+      "description": "The one ember action per screen: an ember neatline over a 10% wash; hover or focus inks the solid fill in from the left and turns the label ember-ink; press sinks it 1px toward its shadow.",
       "html": "<button class=\"ds-btn-primary\"><span aria-hidden=\"true\">[&nbsp;</span>Send<span aria-hidden=\"true\">&nbsp;]</span></button>",
-      "css": ".ds-btn-primary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.8125rem; line-height: 1.3rem; font-weight: 600; padding: 6px 16px; border: 1px solid var(--color-accent, #ff8f62); border-radius: 0; background: color-mix(in srgb, var(--color-accent, #ff8f62) 10%, transparent); color: var(--color-accent, #ff8f62); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary:hover { background: var(--color-accent, #ff8f62); color: var(--color-accent-ink, #1a0d06); } .ds-btn-primary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; } .ds-btn-primary:disabled { border-color: var(--color-border, #2c4166); background: transparent; color: var(--color-text-muted, #a3afc4); cursor: not-allowed; }"
+      "css": ".ds-btn-primary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.8125rem; line-height: 1.3rem; font-weight: 600; padding: 6px 16px; border: 1px solid var(--color-accent, #ff8f62); border-radius: 0; background: color-mix(in srgb, var(--color-accent, #ff8f62) 10%, transparent); color: var(--color-accent, #ff8f62); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); }  .ds-btn-primary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; } .ds-btn-primary:disabled { border-color: var(--color-border, #2c4166); background: transparent; color: var(--color-text-muted, #a3afc4); cursor: not-allowed; } .ds-btn-primary { position: relative; isolation: isolate; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 90ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-primary::before { content: ''; position: absolute; inset: 0; z-index: -1; background: var(--color-accent, #ff8f62); transform: scaleX(0); transform-origin: left; transition: transform 200ms cubic-bezier(0.25, 1, 0.5, 1); } .ds-btn-primary:hover, .ds-btn-primary:focus-visible { background: color-mix(in srgb, var(--color-accent, #ff8f62) 10%, transparent); color: var(--color-accent-ink, #1a0d06); } .ds-btn-primary:hover::before, .ds-btn-primary:focus-visible::before { transform: scaleX(1); } .ds-btn-primary:active { transform: translate(1px, 1px); }"
     },
     {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Search and other secondary controls: a plate-colored face with a neatline; hover turns border and text ember.",
+      "description": "Search, Load more, Retry, Attach: a plate face with a neatline; hover or focus lifts it to the raised band in ember; press sinks it 1px.",
       "html": "<button class=\"ds-btn-secondary\">Search</button>",
-      "css": ".ds-btn-secondary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; line-height: 1.125rem; padding: 6px 12px; border: 1px solid var(--color-border, #2c4166); border-radius: 0; background: var(--color-surface, #142139); color: var(--color-text-primary, #ece6d7); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { border-color: var(--color-accent, #ff8f62); color: var(--color-accent, #ff8f62); } .ds-btn-secondary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+      "css": ".ds-btn-secondary { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; line-height: 1.125rem; padding: 6px 12px; border: 1px solid var(--color-border, #2c4166); border-radius: 0; background: var(--color-surface, #142139); color: var(--color-text-primary, #ece6d7); cursor: pointer; transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:hover { border-color: var(--color-accent, #ff8f62); color: var(--color-accent, #ff8f62); } .ds-btn-secondary:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; } .ds-btn-secondary:hover, .ds-btn-secondary:focus-visible { background: var(--color-raised, #1c2d4b); } .ds-btn-secondary { transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), transform 90ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-btn-secondary:active { transform: translate(1px, 1px); }"
     },
     {
       "name": "Bracketed Action",
       "kind": "button",
       "refersTo": "button-bracket",
-      "description": "Reply / Forward / Delete under a message: plain text in ochre brackets; ember on hover, coral for destructive.",
-      "html": "<div class=\"ds-actions\"><a href=\"#\" class=\"ds-action\"><span aria-hidden=\"true\">[</span>Reply<span aria-hidden=\"true\">]</span></a><a href=\"#\" class=\"ds-action\"><span aria-hidden=\"true\">[</span>Forward<span aria-hidden=\"true\">]</span></a><button class=\"ds-action ds-action-danger\"><span aria-hidden=\"true\">[</span>Delete<span aria-hidden=\"true\">]</span></button></div>",
-      "css": ".ds-actions { display: flex; gap: 4px; } .ds-action { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; padding: 4px 8px; background: none; border: 0; text-decoration: none; cursor: pointer; color: var(--color-text-primary, #ece6d7); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action span { color: var(--color-accent-secondary, #e0ad62); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action:hover, .ds-action:hover span { color: var(--color-accent, #ff8f62); } .ds-action-danger { color: var(--color-text-muted, #a3afc4); } .ds-action-danger:hover, .ds-action-danger:hover span { color: var(--color-danger, #ff7a93); } .ds-action:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
+      "description": "[Reply] [Forward] [Delete]: generated ochre brackets (empty alt text) that breathe outward 0.3em in ember on hover or focus and snap shut on press.",
+      "html": "<div class=\"ds-actions\"><a href=\"#\" class=\"ds-action\">Reply</a><a href=\"#\" class=\"ds-action\">Forward</a><a href=\"#\" class=\"ds-action ds-action-danger\">Delete</a></div>",
+      "css": ".ds-actions { display: flex; gap: 4px; } .ds-action { display: inline-flex; align-items: baseline; font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; font-size: 0.75rem; padding: 4px 8px; text-decoration: none; cursor: pointer; color: var(--color-text-primary, #ece6d7); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action::before, .ds-action::after { display: inline-block; color: var(--color-accent-secondary, #e0ad62); transition: transform 200ms cubic-bezier(0.25, 1, 0.5, 1), color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-action::before { content: '[' / ''; } .ds-action::after { content: ']' / ''; } .ds-action:hover, .ds-action:focus-visible, .ds-action:hover::before, .ds-action:hover::after, .ds-action:focus-visible::before, .ds-action:focus-visible::after { color: var(--color-accent, #ff8f62); } .ds-action:hover::before, .ds-action:focus-visible::before { transform: translateX(-0.3em); } .ds-action:hover::after, .ds-action:focus-visible::after { transform: translateX(0.3em); } .ds-action:active::before { transform: translateX(0.12em); } .ds-action:active::after { transform: translateX(-0.12em); } .ds-action-danger { color: var(--color-text-muted, #a3afc4); } .ds-action-danger:hover, .ds-action-danger:hover::before, .ds-action-danger:hover::after { color: var(--color-danger, #ff7a93); }"
     },
     {
       "name": "Search Field",
@@ -158,7 +203,7 @@
       "name": "Section Nav",
       "kind": "nav",
       "refersTo": "nav-link",
-      "description": "Top-band section links; the current one is bracketed in ochre with aria-current=\"page\".",
+      "description": "Top-band section links; the current one is bracketed in ochre with aria-current=\"page\". Brackets sit folded in and transparent; hover or focus slides them in at 55%, the current item holds them solid.",
       "html": "<nav class=\"ds-nav\" aria-label=\"Sections\"><a href=\"#\" class=\"ds-nav-link\" aria-current=\"page\">Inbox</a><a href=\"#\" class=\"ds-nav-link\">Contacts</a></nav>",
       "css": ".ds-nav { display: flex; align-items: center; } .ds-nav-link { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; position: relative; padding: 6px 10px; font-size: 0.75rem; text-decoration: none; color: var(--color-text-muted, #a3afc4); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-nav-link:hover, .ds-nav-link[aria-current='page'] { color: var(--color-text-primary, #ece6d7); } .ds-nav-link[aria-current='page']::before, .ds-nav-link[aria-current='page']::after { position: absolute; top: 6px; color: var(--color-accent-secondary, #e0ad62); } .ds-nav-link[aria-current='page']::before { content: '['; left: 0; } .ds-nav-link[aria-current='page']::after { content: ']'; right: 0; } .ds-nav-link:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
     },
@@ -166,7 +211,7 @@
       "name": "Filter Tabs",
       "kind": "chip",
       "refersTo": "nav-link-active",
-      "description": "All / Unread / Read as links; the active filter is bold chart-text in ochre brackets, the rest reserve the bracket space.",
+      "description": "All / Unread / Read as links; the active filter is bold chart-text in ochre brackets, the rest reserve the bracket space. Brackets sit folded in and transparent; hover or focus slides them in at 55%, the current item holds them solid.",
       "html": "<nav class=\"ds-tabs\" aria-label=\"Filter threads\"><a href=\"#\" class=\"ds-tab\" aria-current=\"true\"><span aria-hidden=\"true\">[</span>All<span aria-hidden=\"true\">]</span></a><a href=\"#\" class=\"ds-tab\"><span aria-hidden=\"true\"> </span>Unread<span aria-hidden=\"true\"> </span></a><a href=\"#\" class=\"ds-tab\"><span aria-hidden=\"true\"> </span>Read<span aria-hidden=\"true\"> </span></a></nav>",
       "css": ".ds-tabs { display: flex; gap: 4px; } .ds-tab { font-family: var(--font-mono, 'Martian Mono Variable', ui-monospace, Menlo, monospace); font-stretch: 87.5%; padding: 4px 8px; font-size: 0.75rem; text-decoration: none; color: var(--color-text-muted, #a3afc4); transition: color 140ms cubic-bezier(0.16, 1, 0.3, 1), background-color 140ms cubic-bezier(0.16, 1, 0.3, 1), border-color 140ms cubic-bezier(0.16, 1, 0.3, 1); } .ds-tab span { white-space: pre; color: var(--color-accent-secondary, #e0ad62); } .ds-tab:hover { color: var(--color-text-primary, #ece6d7); } .ds-tab[aria-current='true'] { font-weight: 600; color: var(--color-text-primary, #ece6d7); } .ds-tab:focus-visible { outline: 1px solid var(--color-accent, #ff8f62); outline-offset: 2px; }"
     },
@@ -251,6 +296,16 @@
         "name": "The Neatline Rule",
         "body": "Corners are 0 and every edge is a 1px line. No rounded corners, pills or circles, anywhere.",
         "section": "shapes"
+      },
+      {
+        "name": "The Settle Rule",
+        "body": "Every arrival settles toward its shadow, down and right, on the exponential ease-out. Nothing bounces, flies in from an edge, or scales up from nothing.",
+        "section": "motion"
+      },
+      {
+        "name": "The Never Wait Rule",
+        "body": "No entrance blocks input or delays content: rows are readable within 400ms, staggers cap, and anything hidden for a reveal is off screen while it waits.",
+        "section": "motion"
       }
     ],
     "dos": [
@@ -260,7 +315,7 @@
       "**Do** pair every big ASCII heading with an `sr-only` span carrying the real words, and pass a syllable `split` for words that may stack.",
       "**Do** use the 82% condensed width for snippets, addresses and filenames, and 112.5% only for display.",
       "**Do** keep dusk as the default whatever the OS prefers, and recheck 4.5:1 for every new text/background pair in both themes.",
-      "**Do** keep transitions at 140ms to 320ms on `cubic-bezier(0.16, 1, 0.3, 1)`, and put any indefinite animation behind `motion-safe`."
+      "**Do** keep state transitions at 90ms to 320ms and entrances at 420ms to 620ms on the motion tokens, use the shared primitives (`.enter-plate`, `.enter-row` with `stagger()`, `use:reveal`, `.act`, `.btn`, `.btn-primary`, `.link-hachure`, `.well`) rather than ad hoc keyframes, give every hover an equal keyboard-focus state, and put any indefinite animation behind `motion-safe`."
     ],
     "donts": [
       "**Don't** use CSS box shadows, glows or gradients for depth; the field draws the hachures.",
@@ -269,7 +324,8 @@
       "**Don't** paint a full-page background on a page, the shell or the body; the ground lives on `<html>`.",
       "**Don't** set dynamic text (subjects, names) in big ASCII lettering.",
       "**Don't** restyle mail HTML into the dark theme; it stays on its white sheet in the sandboxed frame.",
-      "**Don't** add a second typeface, or icon fonts and SVG icons where a character will do."
+      "**Don't** add a second typeface, or icon fonts and SVG icons where a character will do.",
+      "**Don't** animate layout properties, hide content that is on screen until a script runs, or add a page-load sequence the owner has to wait through."
     ]
   }
 }

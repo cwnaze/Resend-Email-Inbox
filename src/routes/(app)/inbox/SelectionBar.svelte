@@ -166,34 +166,32 @@
 				data-op={op}
 				formaction={threadActionSearch(op, page.url.searchParams)}
 				hidden={!offered(op)}
-				class="action"
+				class="act"
 			>
-				<span aria-hidden="true">[</span><span class="sm:hidden">{shortLabel(op)}</span><span
-					class="hidden sm:inline">{threadOpLabel(op)}</span
-				><span aria-hidden="true">]</span>
+				<span class="sm:hidden">{shortLabel(op)}</span><span class="hidden sm:inline"
+					>{threadOpLabel(op)}</span
+				>
 			</button>
 		{/each}
 
 		{#if mailbox === 'trash'}
 			<details bind:this={confirm} class="confirm">
-				<summary bind:this={confirmSummary} class="action danger">
-					<span aria-hidden="true">[</span>Delete forever<span aria-hidden="true">]</span>
+				<summary bind:this={confirmSummary} class="act act-quiet act-danger">
+					Delete forever
 				</summary>
 				<div class="panel">
 					<p class="text-xs leading-relaxed text-text-primary">{deleteQuestion}</p>
 					<div class="mt-3 flex justify-end gap-1">
-						<button type="button" class="action" onclick={() => closeConfirm(true)}>
-							<span aria-hidden="true">[</span>Cancel<span aria-hidden="true">]</span>
-						</button>
+						<button type="button" class="act" onclick={() => closeConfirm(true)}> Cancel </button>
 						<button
 							type="submit"
 							name="confirm"
 							value="yes"
 							data-op="deleteForever"
 							formaction={threadActionSearch('deleteForever', page.url.searchParams)}
-							class="action destroy"
+							class="act act-destroy"
 						>
-							<span aria-hidden="true">[</span>Delete forever<span aria-hidden="true">]</span>
+							Delete forever
 						</button>
 					</div>
 				</div>
@@ -201,14 +199,8 @@
 		{/if}
 
 		<!-- `reset` unchecks every box in the form (rows join it by `form=`), JS or not. -->
-		<button
-			type="reset"
-			class="action ml-auto text-text-muted"
-			onclick={() => threadSelection.clear()}
-		>
-			<span aria-hidden="true">[</span>Clear<span class="sr-only"> selection</span><span
-				aria-hidden="true">]</span
-			>
+		<button type="reset" class="act act-quiet ml-auto" onclick={() => threadSelection.clear()}>
+			Clear<span class="sr-only"> selection</span>
 		</button>
 	</div>
 </form>
@@ -224,30 +216,16 @@
 	}
 	:global(:has(input[name='threadId'][form='thread-selection']:checked)) > .bar .active {
 		display: flex;
+		animation: fade-in var(--duration-fast) linear;
 	}
 	:global(:has(input[name='threadId'][form='thread-selection']:checked)) > .bar :global(.text) {
 		display: none;
 	}
-
-	.action {
-		display: inline-block;
-		padding: 0.25rem 0.375rem;
-		font-size: var(--text-xs);
-		white-space: nowrap;
-		color: var(--color-text-primary);
-		cursor: pointer;
-		transition: color var(--duration-fast) var(--ease-standard);
+	.act {
+		padding-inline: 0.375rem;
 	}
-	.action[hidden] {
+	.act[hidden] {
 		display: none;
-	}
-	.action span[aria-hidden='true'] {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover,
-	.action:hover span[aria-hidden='true'] {
-		color: var(--color-accent);
 	}
 
 	/* Delete forever: the in-place question of `ConfirmAction`, inside this form. */
@@ -260,15 +238,6 @@
 	summary::-webkit-details-marker {
 		display: none;
 	}
-	.action.danger {
-		color: var(--color-text-muted);
-	}
-	.action.danger:hover,
-	.action.danger:hover span[aria-hidden='true'],
-	[open] > .action.danger,
-	[open] > .action.danger span[aria-hidden='true'] {
-		color: var(--color-danger);
-	}
 	.panel {
 		position: absolute;
 		top: calc(100% + 0.25rem);
@@ -278,6 +247,7 @@
 		padding: 0.75rem;
 		background: var(--color-raised);
 		border: 1px solid var(--color-border);
+		animation: slip-open var(--duration) var(--ease-standard);
 	}
 	/* On a phone the control can sit anywhere in a wrapped row; anchor the slip to the bar. */
 	@media (max-width: 639px) {
@@ -288,18 +258,5 @@
 			left: 0.75rem;
 			right: auto;
 		}
-	}
-	.action.destroy {
-		color: var(--color-danger);
-		border: 1px solid var(--color-danger);
-		font-weight: 600;
-	}
-	.action.destroy span[aria-hidden='true'] {
-		color: inherit;
-	}
-	.action.destroy:hover,
-	.action.destroy:hover span[aria-hidden='true'] {
-		background-color: var(--color-danger);
-		color: var(--color-surface);
 	}
 </style>

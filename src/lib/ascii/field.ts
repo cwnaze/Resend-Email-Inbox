@@ -20,7 +20,32 @@
  */
 import { noise3 } from './noise';
 
-export type Plate = { el: HTMLElement; level: number };
+/**
+ * `born` is when the plate landed (performance.now() ms): for `LIFT_MS` after it, the plate's
+ * shadow settles from `LIFT_LEVELS` higher down to its own level as the face fades in, so a plate
+ * arriving on screen reads as landing on the chart. 0 means already settled (reduced motion);
+ * -1 means it is waiting off screen for a scroll reveal (`data-reveal="wait"`) and casts nothing.
+ */
+export type Plate = { el: HTMLElement; level: number; born: number };
+
+/** How long a landing plate's shadow takes to settle, matching `--duration-focal`. */
+const LIFT_MS = 620;
+/** How many levels higher a landing plate starts. */
+const LIFT_LEVELS = 2;
+/** How long the shadow takes to ink in, matching the face's fade (`--duration`). */
+const LIFT_FADE_MS = 200;
+
+/** The element whose entrance a plate rides: its own `.enter-plate`, or a wrapper's. */
+function entranceHost(el: HTMLElement): HTMLElement {
+	return el.closest<HTMLElement>('.enter-plate') ?? el;
+}
+
+/** When a plate's entrance starts: now plus its CSS animation delay, if it has one. */
+function landingTime(el: HTMLElement): number {
+	if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 0;
+	const delay = parseFloat(getComputedStyle(entranceHost(el)).animationDelay) || 0;
+	return performance.now() + delay * 1000;
+}
 
 // One registry per page, on globalThis: after a hot update Vite can serve this module to its two
 // importers (plate.ts and TopoField.svelte) under different timestamps, i.e. as two instances, and
@@ -34,7 +59,7 @@ const plates = registry.plates;
 
 /** Register a raised element so the field occludes contours around it and casts its shadow. */
 export function registerPlate(el: HTMLElement, level: number): () => void {
-	const p = { el, level };
+	const p: Plate = { el, level, born: landingTime(el) };
 	plates.add(p);
 	registry.invalidate?.();
 	// A plate can change size with no scroll or resize (a mail frame grows, a list filters); the
@@ -51,7 +76,16 @@ export function registerPlate(el: HTMLElement, level: number): () => void {
 	};
 }
 
-type Rect = { l: number; t: number; r: number; b: number; level: number };
+/** `lift`: extra levels while landing; `ink`: 0..1 opacity of the shadow while it inks in. */
+type Rect = {
+	l: number;
+	t: number;
+	r: number;
+	b: number;
+	level: number;
+	lift: number;
+	ink: number;
+};
 
 type LayerSpec = {
 	fontPx: number;
@@ -206,10 +240,29 @@ export function mountField(
 
 	function plateRects(): Rect[] {
 		const out: Rect[] = [];
+		const now = performance.now();
 		for (const p of plates) {
+			// Waiting for a scroll reveal: invisible, so it neither occludes nor casts. It lands
+			// when it shows.
+			if (p.el.closest('[data-reveal="wait"]')) {
+				p.born = -1;
+				continue;
+			}
+			if (p.born === -1) p.born = opts.reducedMotion ? 0 : now;
 			const r = p.el.getBoundingClientRect();
 			if (r.width === 0 || r.bottom < -40 || r.top > h + 40) continue;
-			out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom, level: p.level });
+			let lift = 0;
+			let ink = 1;
+			if (p.born > 0) {
+				const age = now - p.born;
+				if (age >= LIFT_MS) p.born = 0;
+				else {
+					const t = Math.max(0, age) / LIFT_MS;
+					lift = LIFT_LEVELS * 2 ** (-10 * t); // what an expo ease-out has left to go, like the face
+					ink = Math.min(1, Math.max(0, age) / LIFT_FADE_MS);
+				}
+			}
+			out.push({ l: r.left, t: r.top, r: r.right, b: r.bottom, level: p.level, lift, ink });
 		}
 		return out;
 	}
@@ -362,14 +415,17 @@ export function mountField(
 				th
 			);
 		for (const r of rects) {
-			if (r.level <= 0) continue; // an occluder only (e.g. the login lettering)
+			if (r.level <= 0 || r.ink <= 0) continue; // an occluder only (e.g. the login lettering)
 			// Light from the top left: the plate casts `1 + level` cells to the right and `level`
-			// rows below, so a lifted plate (level 2) visibly stands higher than a page plate.
-			const cols = 1 + r.level;
-			const rows = r.level;
+			// rows below, so a lifted plate (level 2) visibly stands higher than a page plate. A
+			// landing plate casts from higher still (`lift`), settling as it lands.
+			const level = r.level + r.lift;
+			const cols = 1 + level;
+			const rows = level;
 			const dx = cols * cw;
 			const dy = rows * ch;
-			ctx.globalAlpha = 1;
+			const ink = r.ink;
+			ctx.globalAlpha = ink;
 			ctx.fillStyle = colors.shadow;
 			ctx.fillRect(
 				Math.round(r.r * dpr),
@@ -386,17 +442,17 @@ export function mountField(
 			// Hachures on the footprint, anchored to the plate so they move with it, not the field:
 			// dense next to the edge, thinning outward along the tonal ramp.
 			for (let c = 0; c < cols; c++) {
-				ctx.globalAlpha = 1 - c * 0.22;
+				ctx.globalAlpha = ink * Math.min(1, cols - c) * (1 - Math.min(c, 3) * 0.22);
 				const g = HACHURE_RAMP[Math.min(c, HACHURE_RAMP.length - 1)];
 				for (let y = r.t + dy; y < r.b + dy - 1; y += ch) glyph(g, 0, r.r + c * cw, y);
 			}
 			for (let rr = 0; rr < rows; rr++) {
-				ctx.globalAlpha = 1 - rr * 0.3;
+				ctx.globalAlpha = ink * Math.min(1, rows - rr) * (1 - Math.min(rr, 2) * 0.3);
 				const g = HACHURE_RAMP[Math.min(rr, HACHURE_RAMP.length - 1)];
 				for (let x = r.l + dx; x < r.r; x += cw) glyph(g, 0, x, r.b + rr * ch);
 			}
 			// Registration marks at the plate's three lit corners, as on a printed sheet.
-			ctx.globalAlpha = 0.7;
+			ctx.globalAlpha = 0.7 * ink;
 			glyph(MARK, 1, r.l - cw * 1.5, r.t - ch);
 			glyph(MARK, 1, r.r + cw * 0.5, r.t - ch);
 			glyph(MARK, 1, r.l - cw * 1.5, r.b);

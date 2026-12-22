@@ -45,34 +45,14 @@
 {#if pending > 0}
 	<div
 		bind:this={bar}
-		class="sticky top-0 z-10 flex items-center gap-3 border-b border-border bg-raised px-4 py-2 text-xs sm:px-6"
+		class="sticky top-0 z-10 flex animate-[slip-open_var(--duration)_var(--ease-standard)] items-center gap-3 border-b border-border bg-raised px-4 py-2 text-xs sm:px-6"
 	>
 		<span aria-hidden="true" class="text-accent-secondary">&gt;</span>
 		<span class="min-w-0 flex-1 truncate font-semibold text-accent"
 			>{newMessagesLabel(pending)}</span
 		>
-		<button
-			type="button"
-			onclick={show}
-			disabled={busy}
-			class="show shrink-0 px-1 py-0.5 text-text-primary disabled:text-text-muted"
-		>
-			<span aria-hidden="true">[</span>{busy ? 'Loading' : 'Show'}<span aria-hidden="true">]</span
-			><span class="sr-only"> new messages</span>
+		<button type="button" onclick={show} disabled={busy} class="act shrink-0 px-1 py-0.5">
+			{busy ? 'Loading' : 'Show'}<span class="sr-only"> new messages</span>
 		</button>
 	</div>
 {/if}
-
-<style>
-	.show span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.show {
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.show:not(:disabled):hover,
-	.show:not(:disabled):hover span {
-		color: var(--color-accent);
-	}
-</style>

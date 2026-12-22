@@ -72,7 +72,7 @@
 	<form
 		method="POST"
 		action={saveAction}
-		class="flex flex-wrap items-center gap-3 border-b border-border/70 px-4 py-3 sm:px-6"
+		class="flex animate-[slip-open_var(--duration)_var(--ease-standard)] flex-wrap items-center gap-3 border-b border-border/70 bg-sunken/60 px-4 py-3 sm:px-6"
 	>
 		<input type="hidden" name="id" value={contact.id} />
 
@@ -93,7 +93,7 @@
 				maxlength={maxNameLength}
 				value={fieldValue}
 				placeholder="Leave blank to show the address"
-				class="mt-1 w-full border border-border bg-surface px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
+				class="well mt-1 w-full px-2 py-1 text-sm text-text-primary outline-none"
 			/>
 			{#if errorMessage}
 				<p role="alert" class="mt-1 text-xs text-danger">{errorMessage}</p>
@@ -101,22 +101,14 @@
 		</div>
 
 		<div class="flex shrink-0 items-center gap-2">
-			<button
-				type="submit"
-				class="border border-accent px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink"
-			>
-				Save
-			</button>
-			<a
-				href={contactsHref}
-				class="px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
-			>
-				Cancel
-			</a>
+			<button type="submit" class="btn-primary px-3 py-1 text-xs">Save</button>
+			<a href={contactsHref} class="act act-quiet">Cancel</a>
 		</div>
 	</form>
 {:else}
-	<div class="flex items-baseline gap-4 border-b border-border/70 px-4 py-3 sm:gap-6 sm:px-6">
+	<div
+		class="group flex items-baseline gap-4 border-b border-border/70 px-4 py-3 transition-colors duration-fast ease-standard focus-within:bg-raised hover:bg-raised sm:gap-6 sm:px-6"
+	>
 		<div class="min-w-0 flex-1">
 			<p class="truncate text-sm font-medium text-text-primary">{contact.displayName}</p>
 			{#if showsEmailSeparately}
@@ -136,11 +128,7 @@
 			{/if}
 		</div>
 
-		<a
-			href={editHref}
-			aria-label={`Edit ${contact.displayName}`}
-			class="shrink-0 px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent focus-visible:text-accent focus-visible:outline-1 focus-visible:outline-accent"
-		>
+		<a href={editHref} aria-label={`Edit ${contact.displayName}`} class="act act-quiet shrink-0">
 			Edit
 		</a>
 	</div>

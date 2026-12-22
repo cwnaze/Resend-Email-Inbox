@@ -64,13 +64,10 @@
 			data-sveltekit-keepfocus
 			data-sveltekit-replacestate
 			aria-busy={loading}
-			class="more border border-border bg-surface px-3 py-1.5 text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent"
-			><span aria-hidden="true" class="bracket">[ </span>{loading ? 'Loading…' : 'Load more'}<span
-				aria-hidden="true"
-				class="bracket"
-			>
-				]</span
-			></a
+			class="btn more"
+			><span aria-hidden="true" class="bracket">[&nbsp;</span>{loading
+				? 'Loading…'
+				: 'Load more'}<span aria-hidden="true" class="bracket">&nbsp;]</span></a
 		>
 	{/if}
 </div>
@@ -80,7 +77,18 @@
 		color: var(--color-accent-secondary);
 		transition: color var(--duration-fast) var(--ease-standard);
 	}
-	.more:hover .bracket {
+	.more:is(:hover, :focus-visible) .bracket {
 		color: var(--color-accent);
+	}
+	/* While the next page loads the brackets breathe, so the wait is visibly being worked on. */
+	@media (prefers-reduced-motion: no-preference) {
+		.more[aria-busy='true'] .bracket {
+			animation: breathe 900ms var(--ease-standard) infinite alternate;
+		}
+	}
+	@keyframes breathe {
+		to {
+			opacity: 0.35;
+		}
 	}
 </style>

@@ -11,7 +11,7 @@
  * Every surface is a landform at an elevation. The palette is a hypsometric ramp: the ground is
  * deep chart-water, and each raised plate is a band higher (`sunken` < `background` < `surface`
  * < `raised`). The animated ASCII contour field (`$lib/ascii/TopoField.svelte`) reads the
- * `--dt-field-*` colours below at runtime, so the field follows the theme too.
+ * `--dt-field-*` colors below at runtime, so the field follows the theme too.
  *
  * Dark ("dusk") is the default whatever the OS prefers: it is the product's name and its scene.
  * `[data-theme='light']` ("daylight chart") is the explicit alternative, set by the theme toggle.
@@ -99,11 +99,19 @@
 	--radius-3xl: 0px;
 	--radius-full: 0px;
 
-	/* Motion: quick state changes with an exponential ease-out; no bounce. */
+	/* Motion (DESIGN.md "Motion"): exponential ease-out arrivals, faster exits, no bounce.
+	   instant = press feedback; fast = hover and state; default = routine change; slow = a
+	   reveal or an overlay; enter = a row arriving; focal = the one authored moment per screen
+	   (the lettering being inked, a plate landing with its shadow). */
+	--duration-instant: 90ms;
 	--duration-fast: 140ms;
 	--duration: 200ms;
 	--duration-slow: 320ms;
+	--duration-enter: 420ms;
+	--duration-focal: 620ms;
 	--ease-standard: cubic-bezier(0.16, 1, 0.3, 1);
+	--ease-quart: cubic-bezier(0.25, 1, 0.5, 1);
+	--ease-exit: cubic-bezier(0.7, 0, 0.84, 0);
 }
 
 /* Tailwind v4 has no `--duration-*` namespace, so these utilities are declared by hand. */
@@ -117,6 +125,10 @@
 
 @utility duration-slow {
 	transition-duration: var(--duration-slow);
+}
+
+@utility duration-instant {
+	transition-duration: var(--duration-instant);
 }
 
 /* Width as voice: condensed for dense rows, wide for display. */
@@ -135,7 +147,7 @@
 	border: 1px solid var(--color-border);
 }
 
-/* The ground colour lives on <html>: the contour field is a fixed canvas at a negative z-index,
+/* The ground color lives on <html>: the contour field is a fixed canvas at a negative z-index,
    which paints above the root background but below any background the body would have. */
 html {
 	background-color: var(--color-background);
@@ -164,6 +176,11 @@ body {
 	outline-offset: 2px;
 }
 
+/* A text field's well carries focus on its own ember border (`.well`), so no second ring. */
+:is(input, textarea).well:focus-visible {
+	outline: none;
+}
+
 a {
 	text-underline-offset: 0.25em;
 	text-decoration-thickness: 1px;
@@ -187,6 +204,426 @@ a {
 	background: transparent;
 }
 
+/*
+ * ─── Motion system (DESIGN.md "Motion", docs/notes/ui.md) ────────────────────────────────────
+ *
+ * Everything that moves on the chart settles the same way: down and to the right, toward its
+ * shadow, on an exponential ease-out, transform and opacity only. Three entrance primitives:
+ *
+ *  - `.enter-plate` (with `style="--i: n"`): a plate lands on the chart. The face settles from a
+ *    hair up and left (where the light comes from) while the field draws its hachure shadow from
+ *    two levels higher down to its own (`plate.ts` + `field.ts`). Pure CSS, so it plays on the
+ *    server-rendered first paint as well as after a client navigation, and needs no script.
+ *  - `.enter-row` (with `style={stagger(i)}` from `$lib/motion`): a list row is printed onto the
+ *    plate, a quick stagger capped at 10 steps so a long list never drags.
+ *  - `use:reveal` (`$lib/motion/reveal.ts`): content below the fold waits, then rises into view
+ *    as it scrolls in, once, through one shared IntersectionObserver.
+ *
+ * Nothing is hidden by default: an element only waits while a script has seen it off screen, so
+ * a failed script or a slow hydration never hides content. Entrances never block input.
+ */
+:root {
+	--stagger: 26ms;
+}
+
+.enter-plate {
+	animation:
+		plate-face var(--duration-focal) var(--ease-standard) backwards,
+		fade-in var(--duration) linear backwards;
+	animation-delay: calc(var(--i, 0) * 90ms);
+}
+@keyframes plate-face {
+	from {
+		transform: translate(-4px, -8px);
+	}
+}
+@keyframes fade-in {
+	from {
+		opacity: 0;
+	}
+}
+
+.enter-row {
+	animation: row-settle var(--duration-enter) var(--ease-standard) backwards;
+	animation-delay: calc(120ms + var(--i, 0) * var(--stagger));
+}
+@keyframes row-settle {
+	from {
+		opacity: 0;
+		transform: translateY(-5px);
+	}
+}
+
+/* A slip (a confirm question, a menu) unfolds from the control that opened it. */
+@keyframes slip-open {
+	from {
+		opacity: 0;
+		transform: translateY(-4px);
+	}
+}
+
+/* A flag planted on the chart: the star toggles drop it in from just above. */
+@keyframes plant {
+	from {
+		transform: translateY(-5px);
+		opacity: 0.3;
+	}
+}
+
+/* Scroll reveal: `wait` is set by script only while the element is below the viewport. */
+[data-reveal='wait'] {
+	opacity: 0;
+	transform: translateY(8px);
+}
+[data-reveal='in'] {
+	animation: rise-in var(--duration-slow) var(--ease-standard) backwards;
+	animation-delay: calc(var(--ri, 0) * 30ms);
+}
+@keyframes rise-in {
+	from {
+		opacity: 0;
+		transform: translateY(8px);
+	}
+}
+
+/*
+ * ─── Route changes (the `(app)` shell's `onNavigate`) ─────────────────────────────────────────
+ * Only `<main>` (`view-transition-name: page`) transitions: the bands and the field stay put and
+ * live. The old page lifts off quickly; the new one makes its own entrance (the plates above),
+ * so the two never cross-fade into a double image. `plus-lighter` is the UA default blend for
+ * the pair, which would brighten the overlap: blended normally instead.
+ */
+::view-transition-image-pair(root),
+::view-transition-image-pair(page) {
+	isolation: auto;
+}
+::view-transition-old(root),
+::view-transition-new(root),
+::view-transition-old(page),
+::view-transition-new(page) {
+	mix-blend-mode: normal;
+	animation: none;
+}
+::view-transition-old(root) {
+	display: none;
+}
+::view-transition-group(page) {
+	animation-duration: 0s;
+}
+::view-transition-old(page) {
+	animation: page-off 130ms var(--ease-exit) both;
+}
+@keyframes page-off {
+	to {
+		opacity: 0;
+		transform: translate(3px, 6px);
+	}
+}
+/* The theme toggle cross-fades the whole sheet instead (`theme.svelte.ts`). */
+:root[data-vt='theme']::view-transition-old(root) {
+	display: block;
+	animation: fade-out var(--duration-slow) var(--ease-standard) both;
+}
+:root[data-vt='theme']::view-transition-old(page) {
+	animation: fade-out var(--duration-slow) var(--ease-standard) both;
+}
+@keyframes fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@layer components {
+	/*
+	 * ─── Interaction primitives ──────────────────────────────────────────────────────────────────
+	 * One look per kind of control, so every screen answers the pointer and the keyboard alike.
+	 * Keyboard focus gets the hover treatment plus the global ember outline.
+	 */
+
+	/*
+	 * `.act`: a bracketed text action, `[Reply]`. The brackets are generated (`content: '[' / ''`,
+	 * empty alt text, so a screen reader hears only the word) and breathe outward on hover or focus,
+	 * then snap shut on press. Modifiers: `act-quiet` rests in survey gray (Clear, Cancel, Delete),
+	 * `act-danger` turns coral on hover (Delete, Trash), `act-destroy` is the confirmed destructive
+	 * act (a coral outline that fills), `act-accent` rests in ember (Undo, Add contact).
+	 */
+	.act {
+		display: inline-flex;
+		align-items: baseline;
+		padding: 0.25rem 0.5rem;
+		font-size: var(--text-xs);
+		line-height: var(--text-xs--line-height);
+		white-space: nowrap;
+		color: var(--color-text-primary);
+		cursor: pointer;
+		transition: color var(--duration-fast) var(--ease-standard);
+	}
+	.act::before,
+	.act::after {
+		display: inline-block;
+		color: var(--color-accent-secondary);
+		transition:
+			transform var(--duration) var(--ease-quart),
+			color var(--duration-fast) var(--ease-standard);
+	}
+	.act::before {
+		content: '[' / '';
+	}
+	.act::after {
+		content: ']' / '';
+	}
+	.act-quiet {
+		color: var(--color-text-muted);
+	}
+	.act-accent {
+		font-weight: 600;
+		color: var(--color-accent);
+	}
+	.act:where(:hover, :focus-visible):not(:where(:disabled, [aria-disabled='true'])),
+	.act:where(:hover, :focus-visible):not(:where(:disabled, [aria-disabled='true']))::before,
+	.act:where(:hover, :focus-visible):not(:where(:disabled, [aria-disabled='true']))::after {
+		color: var(--color-accent);
+	}
+	.act:where(:hover, :focus-visible):not(:where(:disabled, [aria-disabled='true']))::before {
+		transform: translateX(-0.3em);
+	}
+	.act:where(:hover, :focus-visible):not(:where(:disabled, [aria-disabled='true']))::after {
+		transform: translateX(0.3em);
+	}
+	.act:where(:active):not(:where(:disabled, [aria-disabled='true']))::before {
+		transform: translateX(0.12em);
+		transition-duration: var(--duration-instant);
+	}
+	.act:where(:active):not(:where(:disabled, [aria-disabled='true']))::after {
+		transform: translateX(-0.12em);
+		transition-duration: var(--duration-instant);
+	}
+	.act-danger:is(:hover, :focus-visible),
+	.act-danger:is(:hover, :focus-visible)::before,
+	.act-danger:is(:hover, :focus-visible)::after,
+	[open] > .act-danger,
+	[open] > .act-danger::before,
+	[open] > .act-danger::after {
+		color: var(--color-danger);
+	}
+	.act:disabled,
+	.act[aria-disabled='true'] {
+		cursor: default;
+		color: var(--color-text-muted);
+	}
+	.act:disabled::before,
+	.act:disabled::after {
+		color: var(--color-text-muted);
+	}
+	.act-destroy {
+		position: relative;
+		isolation: isolate;
+		border: 1px solid var(--color-danger);
+		font-weight: 600;
+		color: var(--color-danger);
+	}
+	.act-destroy::before,
+	.act-destroy::after {
+		color: inherit;
+	}
+	.act-destroy {
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			background-color var(--duration-fast) var(--ease-standard);
+	}
+	.act-destroy:is(:hover, :focus-visible) {
+		background-color: var(--color-danger);
+	}
+	.act-destroy:is(:hover, :focus-visible),
+	.act-destroy:is(:hover, :focus-visible)::before,
+	.act-destroy:is(:hover, :focus-visible)::after {
+		color: var(--color-surface);
+	}
+
+	/*
+	 * `.btn-primary`: the one ember action per screen (`[ Compose ]`, `[ Send ]`, login). An ember
+	 * neatline over a 10% wash; on hover the fill is inked in from the left (a scaled layer, not a
+	 * repainted background) and the label turns ember-ink. Press sinks the face toward its shadow.
+	 */
+	.btn-primary {
+		position: relative;
+		isolation: isolate;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--color-accent);
+		background-color: color-mix(in srgb, var(--color-accent) 10%, transparent);
+		font-weight: 600;
+		color: var(--color-accent);
+		white-space: nowrap;
+		cursor: pointer;
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-instant) var(--ease-standard);
+	}
+	.btn-primary::before {
+		content: '';
+		position: absolute;
+		inset: 0;
+		z-index: -1;
+		background-color: var(--color-accent);
+		transform: scaleX(0);
+		transform-origin: left;
+		transition: transform var(--duration) var(--ease-quart);
+	}
+	.btn-primary:is(:hover, :focus-visible):not(:disabled) {
+		color: var(--color-accent-ink);
+	}
+	.btn-primary:is(:hover, :focus-visible):not(:disabled)::before {
+		transform: scaleX(1);
+	}
+	.btn-primary:active:not(:disabled) {
+		transform: translate(1px, 1px);
+	}
+	.btn-primary:disabled {
+		cursor: not-allowed;
+		border-color: var(--color-border);
+		background-color: transparent;
+		color: var(--color-text-muted);
+	}
+
+	/* `.btn`: a secondary control on a plate face (Search, Load more, Retry, Choose files). */
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		border: 1px solid var(--color-border);
+		background-color: var(--color-surface);
+		padding: 0.375rem 0.75rem;
+		font-size: var(--text-xs);
+		line-height: var(--text-xs--line-height);
+		white-space: nowrap;
+		color: var(--color-text-primary);
+		cursor: pointer;
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			border-color var(--duration-fast) var(--ease-standard),
+			background-color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-instant) var(--ease-standard);
+	}
+	.btn:is(:hover, :focus-visible):not(:disabled) {
+		border-color: var(--color-accent);
+		background-color: var(--color-raised);
+		color: var(--color-accent);
+	}
+	.btn:active:not(:disabled) {
+		transform: translate(1px, 1px);
+	}
+	.btn:disabled {
+		cursor: default;
+		color: var(--color-text-muted);
+	}
+	.btn-danger {
+		border-color: var(--color-danger);
+		background-color: transparent;
+		color: var(--color-danger);
+	}
+	.btn-danger:is(:hover, :focus-visible):not(:disabled) {
+		border-color: var(--color-danger);
+		background-color: var(--color-danger);
+		color: var(--color-surface);
+	}
+
+	/*
+	 * `.link-hachure`: a text link whose underline is a run of hachure `/` drawn in from the left on
+	 * hover or focus, the same strokes the plates' shadows are made of. A leading arrow (`.arrow`,
+	 * e.g. `<--`) steps the way it points.
+	 */
+	.link-hachure {
+		position: relative;
+		display: inline-flex;
+		align-items: baseline;
+		color: var(--color-text-muted);
+		transition: color var(--duration-fast) var(--ease-standard);
+	}
+	.link-hachure::after {
+		content: '////////////////////////////////////////////////////////////////' / '';
+		position: absolute;
+		left: 0;
+		right: 0;
+		bottom: -0.55em;
+		overflow: hidden;
+		font-size: 0.5rem;
+		line-height: 0.5rem;
+		letter-spacing: -0.05em;
+		white-space: nowrap;
+		color: var(--color-accent-secondary);
+		clip-path: inset(0 100% 0 0);
+		transition: clip-path var(--duration-slow) var(--ease-quart);
+		pointer-events: none;
+	}
+	.link-hachure:is(:hover, :focus-visible) {
+		color: var(--color-accent);
+	}
+	.link-hachure:is(:hover, :focus-visible)::after {
+		clip-path: inset(0 0 0 0);
+	}
+	.link-hachure .arrow {
+		display: inline-block;
+		color: var(--color-accent-secondary);
+		transition:
+			transform var(--duration) var(--ease-quart),
+			color var(--duration-fast) var(--ease-standard);
+	}
+	.link-hachure:is(:hover, :focus-visible) .arrow {
+		transform: translateX(-0.35em);
+		color: var(--color-accent);
+	}
+
+	/* A well (text field) answers the pointer before focus: the neatline warms on hover. */
+	.well {
+		border: 1px solid var(--color-border);
+		background-color: var(--color-background);
+		transition: border-color var(--duration-fast) var(--ease-standard);
+	}
+	.well:hover {
+		border-color: color-mix(in srgb, var(--color-accent) 45%, var(--color-border));
+	}
+	.well:focus-within,
+	.well:focus {
+		border-color: var(--color-accent);
+	}
+
+	/* Reduced motion keeps the color answers; the movement goes. */
+	@media (prefers-reduced-motion: reduce) {
+		.act,
+		.btn,
+		.btn-primary,
+		.link-hachure {
+			transition-property: color, background-color, border-color !important;
+			transition-duration: var(--duration-fast) !important;
+		}
+		.act::before,
+		.act::after,
+		.link-hachure::after,
+		.link-hachure .arrow {
+			transform: none !important;
+			transition-duration: 1ms !important;
+		}
+		/* No ink wipe: the fill simply appears, on the button's own background. */
+		.btn-primary::before {
+			display: none;
+		}
+		.btn-primary:is(:hover, :focus-visible):not(:disabled) {
+			background-color: var(--color-accent);
+		}
+		.btn:active,
+		.btn-primary:active {
+			transform: none !important;
+		}
+	}
+}
+
+/*
+ * Reduced motion: movement goes, meaning stays. Entrances become a short fade in place, a
+ * reveal shows at once, the press and hover states keep their color changes, and anything
+ * indefinite stops. Everything else is collapsed to an instant.
+ */
 @media (prefers-reduced-motion: reduce) {
 	*,
 	*::before,
@@ -194,5 +631,14 @@ a {
 		transition-duration: 1ms !important;
 		animation-duration: 1ms !important;
 		animation-iteration-count: 1 !important;
+	}
+	.enter-plate,
+	.enter-row,
+	[data-reveal='in'] {
+		animation: fade-in var(--duration) linear backwards !important;
+		animation-delay: 0s !important;
+	}
+	[data-reveal='wait'] {
+		transform: none;
 	}
 }

@@ -44,6 +44,7 @@
 	import { threadSelection } from '$lib/inbox/selection.svelte';
 	import { LIST_THROUGH_PARAM } from '$lib/inbox/params';
 	import { provideListSelection } from '$lib/shortcuts/list-cursor';
+	import { entersAt, reveal, stagger } from '$lib/motion';
 
 	let { data }: { data: PageData } = $props();
 
@@ -93,7 +94,8 @@
 	}
 
 	const emptyCopy = $derived(emptyStateCopy(data.query, data.filter, data.mailbox));
-	const unread = $derived(data.threads.filter((t) => !t.isRead).length);
+	// The real count for this view, from the load (not just the rows loaded so far).
+	const unread = $derived(data.unread);
 	const label = $derived(mailboxLabel(data.mailbox));
 
 	// Empty trash (US-M01), behind `ConfirmAction`. Enhanced, it stays on Trash,
@@ -124,7 +126,7 @@
 	this into a fixed-width column.
 -->
 <div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
-	<section use:plate={1} class="flex min-h-[60vh] flex-col plate">
+	<section use:plate={1} class="enter-plate flex min-h-[60vh] flex-col plate">
 		<header
 			class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
 		>
@@ -181,8 +183,12 @@
 			     its CSS relies on (it shows the toolbar by `:has()` on the rows' checked boxes). -->
 			<SelectionBar threads={data.threads} mailbox={data.mailbox} />
 			<ul class="flex flex-col">
-				{#each data.threads as thread (thread.id)}
-					<li>
+				<!-- Rows are printed onto the plate in a capped stagger (a page Load more appends
+				     staggers from its own first row), and rows below the fold rise in as they
+				     scroll into view (`$lib/motion`). -->
+				{#each data.threads as thread, i (thread.id)}
+					{@const enter = stagger(entersAt(i, data.pageSize))}
+					<li class:enter-row={enter !== null} style={enter} use:reveal>
 						<ThreadRow {thread} mailbox={data.mailbox} highlight={data.highlight} />
 					</li>
 				{/each}

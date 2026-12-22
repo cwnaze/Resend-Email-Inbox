@@ -60,7 +60,7 @@
 	<form
 		method="POST"
 		action={addAction}
-		class="flex flex-col gap-3 border-b border-border bg-sunken/60 px-4 py-4 sm:px-6"
+		class="flex animate-[slip-open_var(--duration)_var(--ease-standard)] flex-col gap-3 border-b border-border bg-sunken/60 px-4 py-4 sm:px-6"
 	>
 		<div class="flex flex-wrap items-end gap-3">
 			<div class="min-w-0 flex-1">
@@ -79,7 +79,7 @@
 					maxlength={maxEmailLength}
 					value={emailValue}
 					placeholder="someone@example.com"
-					class="mt-1 w-full border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
+					class="well mt-1 w-full px-2 py-1 text-sm text-text-primary outline-none"
 				/>
 			</div>
 
@@ -96,23 +96,13 @@
 					maxlength={maxNameLength}
 					value={nameValue}
 					placeholder="Leave blank to show the address"
-					class="mt-1 w-full border border-border bg-background px-2 py-1 text-sm text-text-primary outline-none focus-visible:border-accent"
+					class="well mt-1 w-full px-2 py-1 text-sm text-text-primary outline-none"
 				/>
 			</div>
 
 			<div class="flex shrink-0 items-center gap-2 pb-1">
-				<button
-					type="submit"
-					class="border border-accent px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink"
-				>
-					Add
-				</button>
-				<a
-					href={contactsHref}
-					class="px-2 py-1 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-text-primary"
-				>
-					Cancel
-				</a>
+				<button type="submit" class="btn-primary px-3 py-1 text-xs">Add</button>
+				<a href={contactsHref} class="act act-quiet">Cancel</a>
 			</div>
 		</div>
 
@@ -120,20 +110,13 @@
 			<p role="alert" class="text-xs text-danger">
 				{errorMessage}
 				{#if conflictHref}
-					<a href={conflictHref} class="underline decoration-dotted underline-offset-2"
-						>Edit that contact</a
-					>
+					<a href={conflictHref} class="act px-1">Edit that contact</a>
 				{/if}
 			</p>
 		{/if}
 	</form>
 {:else}
 	<div class="flex justify-end border-b border-border px-4 py-2 sm:px-6">
-		<a
-			href={openHref}
-			class="px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:underline focus-visible:outline-1 focus-visible:outline-accent"
-		>
-			Add contact
-		</a>
+		<a href={openHref} class="act act-accent">+&nbsp;Add contact</a>
 	</div>
 {/if}

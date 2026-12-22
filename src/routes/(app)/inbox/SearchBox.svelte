@@ -85,10 +85,8 @@
 		{/if}
 
 		<label class="sr-only" for="inbox-search">Search {mailboxLabel(mailbox)}</label>
-		<div
-			class="flex min-w-0 flex-1 items-center border border-border bg-background transition-colors duration-fast ease-standard focus-within:border-accent"
-		>
-			<span class="pl-2.5 text-xs text-accent-secondary" aria-hidden="true">&gt;</span>
+		<div class="well prompt flex min-w-0 flex-1 items-center">
+			<span class="caret pl-2.5 text-xs" aria-hidden="true">&gt;</span>
 			<input
 				bind:this={input}
 				id="inbox-search"
@@ -104,12 +102,7 @@
 			/>
 		</div>
 
-		<button
-			type="submit"
-			class="shrink-0 border border-border bg-surface px-3 py-1.5 text-xs text-text-primary transition-colors duration-fast ease-standard hover:border-accent hover:text-accent"
-		>
-			Search
-		</button>
+		<button type="submit" class="btn shrink-0">Search</button>
 	</form>
 
 	<!--
@@ -130,14 +123,7 @@
 					`svelte/no-navigation-without-resolve` inspects the attribute, so a
 					precomputed href fails lint. Only the query string is derived.
 				-->
-				<a
-					href="{resolve('/(app)/inbox')}{clearSearch}"
-					class="clear shrink-0 px-1 text-text-primary transition-colors duration-fast ease-standard hover:text-accent"
-					><span aria-hidden="true" class="bracket">[</span>Clear<span
-						aria-hidden="true"
-						class="bracket">]</span
-					></a
-				>
+				<a href="{resolve('/(app)/inbox')}{clearSearch}" class="act shrink-0 px-1">Clear</a>
 			</p>
 		{/if}
 	</div>
@@ -183,12 +169,17 @@
 	#inbox-search:focus-visible {
 		outline: none;
 	}
-	.clear .bracket {
+	/* The `>` prompt is the caret's mark: it warms and leans in while the field has focus. */
+	.caret {
+		display: inline-block;
 		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
 	}
-	.clear:hover .bracket {
+	.prompt:focus-within .caret {
 		color: var(--color-accent);
+		transform: translateX(2px);
 	}
 	.hint summary {
 		list-style: none;
@@ -199,10 +190,24 @@
 	.hint[open] summary {
 		color: var(--color-text-primary);
 	}
-	.op {
-		transition: color var(--duration-fast) var(--ease-standard);
+	.hint[open] ul {
+		animation: slip-open var(--duration) var(--ease-standard);
 	}
-	.op:hover {
+	/* The `?` turns into the open legend's marker. */
+	.hint summary > span:first-child {
+		display: inline-block;
+		transition: transform var(--duration) var(--ease-quart);
+	}
+	.hint[open] summary > span:first-child {
+		transform: rotate(90deg);
+	}
+	.op {
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-fast) var(--ease-quart);
+	}
+	.op:is(:hover, :focus-visible) {
 		color: var(--color-accent);
+		transform: translateX(2px);
 	}
 </style>

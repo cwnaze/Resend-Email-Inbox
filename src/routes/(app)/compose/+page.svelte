@@ -409,23 +409,20 @@
 </svelte:head>
 
 <div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
-	<section use:plate={1} class="flex flex-col plate">
+	<section use:plate={1} class="enter-plate flex flex-col plate">
 		<header class="border-b border-border px-4 pt-5 pb-4 sm:px-6 sm:pt-6">
 			<div class="flex items-baseline justify-between gap-3">
 				<!-- A reply or forward goes back where it was started from, not to the list. -->
 				{#if data.context}
 					<a
 						href={resolve('/(app)/inbox/[threadId]', { threadId: data.context.threadId })}
-						class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
+						class="link-hachure text-xs"
 					>
-						<span aria-hidden="true">&lt;--&nbsp;</span>Thread
+						<span aria-hidden="true" class="arrow">&lt;--&nbsp;</span>Thread
 					</a>
 				{:else}
-					<a
-						href={resolve('/(app)/inbox')}
-						class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-					>
-						<span aria-hidden="true">&lt;--&nbsp;</span>Inbox
+					<a href={resolve('/(app)/inbox')} class="link-hachure text-xs">
+						<span aria-hidden="true" class="arrow">&lt;--&nbsp;</span>Inbox
 					</a>
 				{/if}
 				<!--
@@ -442,15 +439,13 @@
 					title={saveStatus === 'saved' && savedAt ? `Draft saved at ${clock(savedAt)}` : undefined}
 				>
 					{#if saveStatus === 'saving'}
-						<span aria-hidden="true" class="text-accent-secondary">[</span>Saving…<span
-							aria-hidden="true"
-							class="text-accent-secondary">]</span
-						>
+						<span aria-hidden="true" class="text-accent-secondary">[</span><span class="saving"
+							>Saving…</span
+						><span aria-hidden="true" class="text-accent-secondary">]</span>
 					{:else if saveStatus === 'saved'}
-						<span aria-hidden="true" class="text-accent-secondary">[</span>Saved<span
-							aria-hidden="true"
-							class="text-accent-secondary">]</span
-						>
+						<span aria-hidden="true" class="text-accent-secondary">[</span><span class="saved"
+							>Saved</span
+						><span aria-hidden="true" class="text-accent-secondary">]</span>
 					{:else if saveStatus === 'error'}
 						Not saved, retrying
 					{/if}
@@ -537,7 +532,7 @@
 							class="toggle"
 							aria-expanded="false"
 						>
-							+ Cc
+							<span class="plus" aria-hidden="true">+</span>Cc
 						</button>
 					{/if}
 					{#if !bccOpen}
@@ -548,7 +543,7 @@
 							class="toggle"
 							aria-expanded="false"
 						>
-							+ Bcc
+							<span class="plus" aria-hidden="true">+</span>Bcc
 						</button>
 					{/if}
 				</div>
@@ -564,7 +559,7 @@
 					type="text"
 					bind:value={subject}
 					autocomplete="off"
-					class="w-full border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
+					class="well w-full px-2.5 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none"
 				/>
 			</div>
 
@@ -578,7 +573,7 @@
 					name="body"
 					bind:value={body}
 					rows="14"
-					class="w-full resize-y border border-border bg-background px-2.5 py-2 text-sm leading-relaxed text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none"
+					class="well w-full resize-y px-2.5 py-2 text-sm leading-relaxed text-text-primary placeholder:text-text-muted focus:outline-none"
 				></textarea>
 			</div>
 
@@ -631,7 +626,7 @@
 					type="submit"
 					disabled={browser && !sendable}
 					aria-keyshortcuts="Control+Enter Meta+Enter"
-					class="border border-accent bg-accent/10 px-4 py-1.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-text-muted"
+					class="btn-primary px-4 py-1.5 text-sm"
 				>
 					<span aria-hidden="true">[&nbsp;</span>Send<span aria-hidden="true">&nbsp;]</span>
 				</button>
@@ -672,21 +667,21 @@
 								bind:this={confirmButton}
 								type="submit"
 								formaction={discardAction}
-								class="action danger-strong"
+								class="act act-destroy"
 							>
-								<span aria-hidden="true">[</span>Discard<span aria-hidden="true">]</span>
+								Discard
 							</button>
-							<button type="button" class="action" onclick={() => (confirmingDiscard = false)}>
-								<span aria-hidden="true">[</span>Keep<span aria-hidden="true">]</span>
+							<button type="button" class="act" onclick={() => (confirmingDiscard = false)}>
+								Keep
 							</button>
 						{:else}
 							<button
 								id="discard-draft"
 								type="button"
-								class="action danger"
+								class="act act-quiet act-danger"
 								onclick={() => (confirmingDiscard = true)}
 							>
-								<span aria-hidden="true">[</span>Discard<span aria-hidden="true">]</span>
+								Discard
 							</button>
 						{/if}
 					</div>
@@ -701,7 +696,11 @@
 </div>
 
 <style>
+	/* `+ Cc` / `+ Bcc`: small secondary toggles; the `+` turns as the field is about to open. */
 	.toggle {
+		display: inline-flex;
+		align-items: baseline;
+		gap: 0.25rem;
 		border: 1px solid var(--color-border);
 		background: var(--color-background);
 		padding: 0.25rem 0.625rem;
@@ -709,42 +708,39 @@
 		color: var(--color-text-muted);
 		transition:
 			color var(--duration-fast) var(--ease-standard),
-			border-color var(--duration-fast) var(--ease-standard);
+			border-color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-instant) var(--ease-standard);
 	}
-	.toggle:hover,
-	.toggle:focus-visible {
+	.toggle:is(:hover, :focus-visible) {
 		border-color: var(--color-accent);
 		color: var(--color-accent);
+	}
+	.toggle:active {
+		transform: translate(1px, 1px);
 	}
 	.toggle:focus-visible {
 		outline: none;
 	}
-	/* The bracketed text actions, as under a message in the thread view. */
-	.action {
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-primary);
-		transition: color var(--duration-fast) var(--ease-standard);
+	.plus {
+		display: inline-block;
+		transition: transform var(--duration) var(--ease-quart);
 	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
+	.toggle:is(:hover, :focus-visible) .plus {
+		transform: rotate(90deg);
 	}
-	.action:hover,
-	.action:hover span {
-		color: var(--color-accent);
+	/* The autosave legend: "Saved" lands with a settle, so a save is felt without a toast. */
+	.saved {
+		display: inline-block;
+		animation: fade-in var(--duration) linear;
 	}
-	.action.danger {
-		color: var(--color-text-muted);
+	@media (prefers-reduced-motion: no-preference) {
+		.saving {
+			animation: breathe 900ms var(--ease-standard) infinite alternate;
+		}
 	}
-	.action.danger:hover,
-	.action.danger:hover span,
-	.action.danger-strong,
-	.action.danger-strong span {
-		color: var(--color-danger);
-	}
-	.action.danger-strong:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
+	@keyframes breathe {
+		to {
+			opacity: 0.45;
+		}
 	}
 </style>
