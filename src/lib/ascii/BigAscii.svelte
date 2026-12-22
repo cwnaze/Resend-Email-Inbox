@@ -8,8 +8,11 @@
 	 * It fits its container: the size is the smaller of `max` and what lets every column fit. It
 	 * never goes below MIN_PX; a word that would have to is split over two lines instead
 	 * (`COM` / `POSE`), so on a phone it stays big lettering rather than speckle.
-	 * On mount the terrace steps slide out from behind the face (the lettering lifting off the
-	 * chart); the face itself never moves, and reduced motion skips the slide.
+	 * On mount the lettering is inked like a plotter drawing a sheet (DESIGN.md "Motion", the
+	 * focal moment of a page): a faint `+` pencil draft of the letters is there first, the face is
+	 * inked over it column by column, left to right (a stepped clip, one step per glyph column),
+	 * and the terrace steps slide out from behind the inked face. The face itself never moves.
+	 * Reduced motion skips all of it: the lettering is simply there.
 	 */
 	import { extrude } from './font';
 
@@ -32,6 +35,8 @@
 	/** Martian Mono at 112.5% width advances ~0.81em per glyph. */
 	const ADVANCE = 0.81;
 	const glyphs = { face: '#', steps: [':', '.'] };
+	/** Inking speed: ms per glyph column, clamped so short and long words both read as one stroke. */
+	const inkMs = (columns: number) => Math.round(Math.min(520, Math.max(280, columns * 13)));
 
 	let width = $state(0);
 	const whole = $derived(extrude(text, depth, glyphs));
@@ -49,7 +54,12 @@
 <div class="fit" bind:clientWidth={width}>
 	<div class="big" style="--cols: {cols}; --max: {max}px" aria-hidden="true">
 		{#each blocks as art, b (b)}
-			<div class="block">
+			<div
+				class="block"
+				style="--ink-cols: {art.cols}; --ink-ms: {inkMs(art.cols)}ms; --ink-delay: {b *
+					Math.round(inkMs(blocks[0].cols) * 0.6)}ms"
+			>
+				<pre class="layer draft">{art.layers[art.layers.length - 1].replaceAll('#', '+')}</pre>
 				{#each art.layers as layer, i (i)}
 					<pre
 						class="layer"
@@ -104,10 +114,44 @@
 	.face.accent {
 		color: var(--color-accent);
 	}
+	/* The pencil draft: only there while the face is being inked over it. */
+	.draft {
+		color: var(--color-border);
+		font-weight: 300;
+		visibility: hidden;
+	}
 	@media (prefers-reduced-motion: no-preference) {
-		.layer:not(.face) {
-			animation: lift 520ms cubic-bezier(0.16, 1, 0.3, 1) both;
-			animation-delay: calc(var(--step) * 50ms);
+		.face {
+			animation: ink var(--ink-ms) steps(var(--ink-cols), end) both;
+			animation-delay: var(--ink-delay);
+		}
+		.draft {
+			visibility: visible;
+			animation:
+				undraft var(--ink-ms) steps(var(--ink-cols), end) both,
+				fade-in 120ms linear both;
+			animation-delay: var(--ink-delay);
+		}
+		.layer:not(.face, .draft) {
+			animation: lift 520ms var(--ease-standard) both;
+			animation-delay: calc(var(--ink-delay) + var(--ink-ms) * 0.45 + var(--step) * 50ms);
+		}
+	}
+	/* The face is uncovered one glyph column at a time; the draft is consumed by the same edge. */
+	@keyframes ink {
+		from {
+			clip-path: inset(0 100% 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 0);
+		}
+	}
+	@keyframes undraft {
+		from {
+			clip-path: inset(0 0 0 0);
+		}
+		to {
+			clip-path: inset(0 0 0 100%);
 		}
 	}
 	@keyframes lift {

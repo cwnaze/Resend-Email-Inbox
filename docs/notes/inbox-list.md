@@ -90,3 +90,8 @@
 ### Keyboard cursor (US-M07)
 
 - The `j`/`k` cursor and every list shortcut find rows by their **thread link** (a link in `<main>` to `/inbox/<id>`) and mark the link's `<li>` with `data-kb-cursor`. A row must keep exactly one thread link inside an `<li>`, and its star stays a `form button[aria-pressed]`. Contract and the bulk-selection hook (`provideListSelection`) are in `docs/notes/ui.md`.
+
+## The header's unread count (US-M09)
+
+- "N unread" beside the thread count is `data.unread` from the load: `countInboxThreads(db, { ...scope, filter: 'unread' })`, the same mailbox and search as the list, so it is the real count, not the unread rows among those loaded (it used to read 17 of 26 with a 50-row page). Under the Read filter it is 0 without a query, since nothing shown can be unread. It refreshes with the list (a live poll's `invalidateAll` reruns the load).
+- The load also returns `pageSize` (`INBOX_PAGE_SIZE`) for the rows' entrance stagger (`docs/notes/ui.md`, "Motion").

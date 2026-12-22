@@ -47,8 +47,8 @@
 />
 
 <details bind:this={details} class="confirm">
-	<summary bind:this={summary} class="action danger">
-		<span aria-hidden="true">[</span>{label}<span aria-hidden="true">]</span>
+	<summary bind:this={summary} class="act act-quiet act-danger">
+		{label}
 	</summary>
 	<form
 		method="POST"
@@ -61,11 +61,9 @@
 		{@render children?.()}
 		<p class="text-xs leading-relaxed text-text-primary">{question}</p>
 		<div class="mt-3 flex justify-end gap-1">
-			<button type="button" class="action" onclick={close}>
-				<span aria-hidden="true">[</span>Cancel<span aria-hidden="true">]</span>
-			</button>
-			<button type="submit" class="action destroy">
-				<span aria-hidden="true">[</span>{label}<span aria-hidden="true">]</span>
+			<button type="button" class="act" onclick={close}> Cancel </button>
+			<button type="submit" class="act act-destroy">
+				{label}
 			</button>
 		</div>
 	</form>
@@ -92,49 +90,10 @@
 		padding: 0.75rem;
 		background: var(--color-raised);
 		border: 1px solid var(--color-border);
+		animation: slip-open var(--duration) var(--ease-standard);
 	}
 	.panel.left {
 		right: auto;
 		left: 0;
-	}
-	.action {
-		display: inline-block;
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-primary);
-		transition:
-			color var(--duration-fast) var(--ease-standard),
-			background-color var(--duration-fast) var(--ease-standard);
-	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover,
-	.action:hover span {
-		color: var(--color-accent);
-	}
-	.action.danger {
-		color: var(--color-text-muted);
-	}
-	.action.danger:hover,
-	.action.danger:hover span,
-	[open] > .action.danger,
-	[open] > .action.danger span {
-		color: var(--color-danger);
-	}
-	/* The confirm itself: coral word and neatline that fills on hover, like Retry. */
-	.action.destroy {
-		color: var(--color-danger);
-		border: 1px solid var(--color-danger);
-		font-weight: 600;
-	}
-	.action.destroy span {
-		color: inherit;
-	}
-	.action.destroy:hover,
-	.action.destroy:hover span {
-		background-color: var(--color-danger);
-		color: var(--color-surface);
 	}
 </style>

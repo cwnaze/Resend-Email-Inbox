@@ -190,7 +190,7 @@
 			id="attach-button"
 			type="button"
 			onclick={() => input?.click()}
-			class="shrink-0 border border-border bg-background px-2.5 py-1 text-xs whitespace-nowrap text-text-muted transition-colors duration-fast ease-standard hover:border-accent hover:text-accent focus-visible:border-accent"
+			class="btn shrink-0 bg-background px-2.5 py-1 text-text-muted"
 		>
 			+ Attach
 		</button>
@@ -210,11 +210,13 @@
 	{#if items.length > 0}
 		<ul class="mt-1 flex flex-col gap-1">
 			{#each items as item (item.id)}
-				<li class="flex items-baseline gap-2 text-xs text-text-primary">
+				<li
+					class="flex animate-[slip-open_var(--duration)_var(--ease-standard)] items-baseline gap-2 text-xs text-text-primary"
+				>
 					<span class="min-w-0 break-all">{item.filename}</span>
 					<span class="shrink-0 text-text-muted">{formatFileSize(item.sizeBytes)}</span>
 					{#if item.status === 'uploading'}
-						<span class="shrink-0 text-text-muted">uploading…</span>
+						<span class="shrink-0 text-text-muted motion-safe:animate-pulse">uploading…</span>
 					{:else if item.status === 'failed'}
 						<span class="shrink-0 text-danger">upload failed</span>
 					{/if}
@@ -228,7 +230,7 @@
 						type="button"
 						onclick={() => remove(item)}
 						aria-label="Remove {item.filename}"
-						class="ml-auto shrink-0 border border-transparent px-1 text-danger transition-colors duration-fast ease-standard hover:border-danger focus-visible:border-danger focus-visible:outline-none"
+						class="act act-quiet act-danger ml-auto shrink-0 py-0"
 					>
 						Remove
 					</button>

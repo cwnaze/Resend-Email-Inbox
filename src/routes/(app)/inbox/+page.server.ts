@@ -41,12 +41,15 @@ export const load: PageServerLoad = async ({ url }) => {
 	// "Load more" (US-M05): everything down to the cursor, plus one page after it
 	// (one row extra, to know whether there is a page after that). Two calls to
 	// the one-query list, in parallel, and the count beside them.
-	const [head, tail, total] = await Promise.all([
+	// The header's "N unread" counts the whole view (mailbox and search), not just the rows
+	// loaded so far; under the Read filter nothing shown is unread, so it is 0 without a query.
+	const [head, tail, total, unread] = await Promise.all([
 		through
 			? listInboxThreads(db, { ...scope, through, limit: INBOX_MAX_LOADED })
 			: Promise.resolve([]),
 		listInboxThreads(db, { ...scope, olderThan: through ?? undefined, limit: INBOX_PAGE_SIZE + 1 }),
-		countInboxThreads(db, scope)
+		countInboxThreads(db, scope),
+		filter === 'read' ? Promise.resolve(0) : countInboxThreads(db, { ...scope, filter: 'unread' })
 	]);
 	// A list loaded past the cap stops growing: the head is the newest
 	// `INBOX_MAX_LOADED` rows, and the page after the cursor is not shown,
@@ -67,6 +70,8 @@ export const load: PageServerLoad = async ({ url }) => {
 		filter,
 		query,
 		total,
+		unread,
+		pageSize: INBOX_PAGE_SIZE,
 		hasMore,
 		capped,
 		highlight: { subject: subjectTerms, snippet: snippetTerms },

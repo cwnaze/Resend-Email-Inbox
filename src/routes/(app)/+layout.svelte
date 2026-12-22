@@ -20,7 +20,8 @@
 	 * while you are in mail. It also mounts the app's one `Toaster`.
 	 */
 	import { resolve } from '$app/paths';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
+	import { onNavigate } from '$app/navigation';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
 	import Toaster from '$lib/components/Toaster.svelte';
 	import {
@@ -41,6 +42,41 @@
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
+
+	// Route changes are continuous, not a hard cut (DESIGN.md "Motion"): the old page lifts off
+	// in a view transition of `<main>` alone (`view-transition-name: page`) while the bands and the
+	// field stay live, and the new page makes its own entrance. `onNavigate` runs once the new
+	// page's data is in, so the frozen moment is only the render. Same-page changes (filter,
+	// search, Load more, a list refresh) are not route changes and get no transition: the rows
+	// themselves answer those. Under reduced motion the old page simply goes.
+	onNavigate((navigation) => {
+		if (!document.startViewTransition || !navigation.to || !navigation.from) return;
+		if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+		const from = navigation.from.url;
+		const to = navigation.to.url;
+		const sameView =
+			from.pathname === to.pathname &&
+			from.searchParams.get(MAILBOX_PARAM) === to.searchParams.get(MAILBOX_PARAM);
+		if (sameView) return;
+		return new Promise((ready) => {
+			document.startViewTransition(async () => {
+				ready();
+				await navigation.complete;
+			});
+		});
+	});
+
+	// The survey line: a slow navigation (a thread on a cold function) draws an ochre line under
+	// the bands, so a click is answered at once. Shown only past 150ms, so quick ones show nothing.
+	let slow = $state(false);
+	$effect(() => {
+		if (!navigating.to) {
+			slow = false;
+			return;
+		}
+		const timer = setTimeout(() => (slow = true), 150);
+		return () => clearTimeout(timer);
+	});
 
 	let nav = $state<HTMLElement | null>(null);
 	// On a phone the nav may be scrolled; keep the current section in view.
@@ -84,13 +120,10 @@
 	>
 		<a
 			href={resolve('/inbox')}
-			class="group mr-auto flex shrink-0 items-baseline gap-1.5 text-sm font-bold tracking-tight text-text-primary stretch-wide"
+			class="mark mr-auto flex shrink-0 items-baseline gap-1.5 text-sm font-bold tracking-tight text-text-primary stretch-wide"
 		>
-			<span
-				aria-hidden="true"
-				class="text-accent-secondary transition-colors duration-fast ease-standard group-hover:text-accent"
-				>/\/\</span
-			>
+			<!-- The mark is a contour in section; on hover the wave travels one glyph along. -->
+			<span aria-hidden="true" class="wave"><span>/\/\/</span></span>
 			<!-- On a phone the mark alone: the full wordmark plus four controls won't fit 375px. -->
 			<span class="sr-only sm:not-sr-only">inbox</span>
 		</a>
@@ -116,7 +149,7 @@
 		<a
 			href={resolve('/(app)/compose')}
 			aria-current={section === 'compose' ? 'page' : undefined}
-			class="group ml-1 shrink-0 border border-accent bg-accent/10 px-2 py-1.5 text-xs font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink sm:ml-2 sm:px-3"
+			class="btn-primary ml-1 shrink-0 px-2 py-1.5 text-xs sm:ml-2 sm:px-3"
 		>
 			<span aria-hidden="true">[</span><span aria-hidden="true" class="hidden sm:inline"
 				>+&nbsp;</span
@@ -127,12 +160,7 @@
 		<div class="shrink-0"><ThemeToggle /></div>
 
 		<form method="POST" action="/api/auth/logout" class="shrink-0">
-			<button
-				type="submit"
-				class="px-1.5 py-1.5 text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-danger sm:px-3"
-			>
-				Log out
-			</button>
+			<button type="submit" class="nav-link logout">Log out</button>
 		</form>
 	</header>
 
@@ -143,7 +171,7 @@
 	-->
 	<nav
 		aria-label="Mailboxes"
-		class="flex h-10 shrink-0 [scrollbar-width:none] items-center overflow-x-auto border-b border-border/70 bg-sunken/60 px-2 backdrop-blur-[2px] sm:px-4"
+		class="relative flex h-10 shrink-0 [scrollbar-width:none] items-center overflow-x-auto border-b border-border/70 bg-sunken/60 px-2 backdrop-blur-[2px] sm:px-4"
 	>
 		{#each MAILBOXES as mailbox (mailbox)}
 			<a
@@ -176,7 +204,10 @@
 		<ShortcutsHint />
 	</nav>
 
-	<main data-scroll-root class="min-w-0 flex-1 overflow-y-auto">
+	<!-- The survey line (see `slow`): decorative; the page itself carries the outcome. -->
+	<div class="survey" class:on={slow} aria-hidden="true"></div>
+
+	<main data-scroll-root class="page min-w-0 flex-1 overflow-y-auto">
 		{@render children()}
 	</main>
 
@@ -200,6 +231,9 @@
 	.nav::-webkit-scrollbar {
 		display: none;
 	}
+	.page {
+		view-transition-name: page;
+	}
 	.nav-link {
 		position: relative;
 		flex-shrink: 0;
@@ -209,26 +243,125 @@
 		color: var(--color-text-muted);
 		transition: color var(--duration-fast) var(--ease-standard);
 	}
-	.nav-link:hover {
+	.nav-link:is(:hover, :focus-visible) {
 		color: var(--color-text-primary);
 	}
-	/* The current section is bracketed, the way a chart's legend marks the sheet you're on. */
+	/*
+	 * The current section is bracketed, the way a chart's legend marks the sheet you're on. The
+	 * brackets are always there, folded in and transparent: hovering or focusing a link slides
+	 * them in faintly (a preview of "you'd be here"), and the current one holds them in ochre.
+	 * Empty alt text, so a screen reader hears the word alone (`aria-current` says "current").
+	 */
+	.nav-link::before,
+	.nav-link::after {
+		position: absolute;
+		top: 0.375rem;
+		color: var(--color-accent-secondary);
+		opacity: 0;
+		transition:
+			opacity var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart),
+			color var(--duration-fast) var(--ease-standard);
+	}
+	.nav-link::before {
+		content: '[' / '';
+		left: 0;
+		transform: translateX(0.35em);
+	}
+	.nav-link::after {
+		content: ']' / '';
+		right: 0;
+		transform: translateX(-0.35em);
+	}
+	.nav-link:is(:hover, :focus-visible)::before,
+	.nav-link:is(:hover, :focus-visible)::after {
+		opacity: 0.55;
+		transform: none;
+	}
+	.nav-link:active::before,
+	.nav-link:active::after {
+		opacity: 1;
+	}
 	.nav-link[aria-current='page'] {
 		color: var(--color-text-primary);
 	}
 	.nav-link[aria-current='page']::before,
 	.nav-link[aria-current='page']::after {
-		position: absolute;
-		top: 0.375rem;
+		opacity: 1;
+		transform: none;
+	}
+	.logout:is(:hover, :focus-visible),
+	.logout:is(:hover, :focus-visible)::before,
+	.logout:is(:hover, :focus-visible)::after {
+		color: var(--color-danger);
+	}
+	/* The mark: a 5-glyph wave seen through a 4-glyph window, slid one glyph on hover. */
+	.wave {
+		display: inline-block;
+		width: 4ch;
+		overflow: hidden;
 		color: var(--color-accent-secondary);
+		transition: color var(--duration-fast) var(--ease-standard);
 	}
-	.nav-link[aria-current='page']::before {
-		content: '[';
+	.wave > span {
+		display: inline-block;
+		transition: transform var(--duration-slow) var(--ease-quart);
+	}
+	.mark:is(:hover, :focus-visible) .wave {
+		color: var(--color-accent);
+	}
+	.mark:is(:hover, :focus-visible) .wave > span {
+		transform: translateX(-1ch);
+	}
+	/* The survey line under the bands while a slow navigation loads. */
+	.survey {
+		position: relative;
+		z-index: 5;
+		height: 0;
+		overflow: visible;
+		pointer-events: none;
+	}
+	.survey::after {
+		content: '';
+		position: absolute;
+		top: -1px;
 		left: 0;
+		width: 100%;
+		height: 1px;
+		background: var(--color-accent-secondary);
+		transform: scaleX(0);
+		transform-origin: left;
+		opacity: 0;
+		transition: opacity var(--duration) var(--ease-standard);
 	}
-	.nav-link[aria-current='page']::after {
-		content: ']';
-		right: 0;
+	.survey.on::after {
+		opacity: 1;
+		animation: survey 1.4s var(--ease-standard) infinite;
+	}
+	@keyframes survey {
+		0% {
+			transform: scaleX(0);
+			transform-origin: left;
+		}
+		50% {
+			transform: scaleX(1);
+			transform-origin: left;
+		}
+		50.01% {
+			transform: scaleX(1);
+			transform-origin: right;
+		}
+		100% {
+			transform: scaleX(0);
+			transform-origin: right;
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		/* Still a clear "working on it": a steady line rather than a moving one. */
+		.survey.on::after {
+			animation: none;
+			transform: none;
+		}
 	}
 	@media (max-width: 420px) {
 		.nav-link {

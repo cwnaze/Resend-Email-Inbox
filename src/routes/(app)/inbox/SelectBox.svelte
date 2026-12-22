@@ -63,7 +63,8 @@
 		user-select: none;
 		-webkit-user-select: none;
 		font-size: var(--text-sm);
-		line-height: 1;
+		/* The row's text line height, so the box sits on the sender's line, not above it. */
+		line-height: var(--text-sm--line-height);
 		/* A bigger hit area than the glyph, without moving it: a finger-sized target on a phone. */
 		padding: 0.5rem;
 		margin: -0.5rem;
@@ -110,15 +111,53 @@
 	}
 	.mark::before {
 		content: ' ';
+		display: inline-block;
 	}
 	.box:hover .bracket {
 		color: var(--color-text-primary);
 	}
+	/* Checking inks the mark in: it lands a size larger and settles. */
 	input:checked + .glyph .mark::before {
 		content: 'x';
+		animation: mark-in var(--duration) var(--ease-standard);
 	}
 	input:indeterminate + .glyph .mark::before {
 		content: '-';
+		animation: mark-in var(--duration) var(--ease-standard);
+	}
+	@keyframes mark-in {
+		from {
+			transform: scale(1.8);
+			opacity: 0;
+		}
+	}
+	/* The brackets close in a hair on hover, as if about to take the mark; press closes them. */
+	.bracket {
+		display: inline-block;
+	}
+	.bracket:first-child {
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
+	}
+	.bracket:last-child {
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
+	}
+	.box:not(.disabled):hover .bracket:first-child,
+	input:focus-visible + .glyph .bracket:first-child {
+		transform: translateX(1px);
+	}
+	.box:not(.disabled):hover .bracket:last-child,
+	input:focus-visible + .glyph .bracket:last-child {
+		transform: translateX(-1px);
+	}
+	.box:not(.disabled):active .bracket:first-child {
+		transform: translateX(2px);
+	}
+	.box:not(.disabled):active .bracket:last-child {
+		transform: translateX(-2px);
 	}
 	input:checked + .glyph,
 	input:indeterminate + .glyph,

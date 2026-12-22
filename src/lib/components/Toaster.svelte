@@ -97,10 +97,8 @@
 					{current.message}
 				</p>
 				{#if current.action}
-					<button type="button" class="action" disabled={busy} onclick={runAction}>
-						<span aria-hidden="true">[</span>{busy ? '…' : current.action.label}<span
-							aria-hidden="true">]</span
-						>
+					<button type="button" class="act act-accent" disabled={busy} onclick={runAction}>
+						{busy ? '…' : current.action.label}
 					</button>
 				{/if}
 				<button
@@ -118,23 +116,8 @@
 </div>
 
 <style>
-	.action {
+	.act {
 		flex-shrink: 0;
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		font-weight: 600;
-		color: var(--color-accent);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover:not(:disabled) span {
-		color: var(--color-accent);
-	}
-	.action:disabled {
-		color: var(--color-text-muted);
 	}
 	.dismiss {
 		flex-shrink: 0;
@@ -143,8 +126,19 @@
 		color: var(--color-text-muted);
 		transition: color var(--duration-fast) var(--ease-standard);
 	}
-	.dismiss:hover {
+	/* The `x` turns a quarter as it answers, then snaps shut on press. */
+	.dismiss span {
+		display: inline-block;
+		transition: transform var(--duration) var(--ease-quart);
+	}
+	.dismiss:is(:hover, :focus-visible) {
 		color: var(--color-text-primary);
+	}
+	.dismiss:is(:hover, :focus-visible) span {
+		transform: rotate(90deg);
+	}
+	.dismiss:active span {
+		transform: rotate(90deg) scale(0.8);
 	}
 	/* The countdown: an ochre hairline along the bottom neatline, draining right to left. */
 	.drain {

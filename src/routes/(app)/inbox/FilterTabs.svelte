@@ -44,22 +44,58 @@
 		<a
 			href="{resolve('/(app)/inbox')}{link.search}"
 			aria-current={link.filter === current ? 'true' : undefined}
-			class="tab px-2 py-1 text-xs transition-colors duration-fast ease-standard {link.filter ===
-			current
-				? 'font-semibold text-text-primary'
-				: 'text-text-muted hover:text-text-primary'}"
+			class="tab text-xs">{link.label}</a
 		>
-			<span class="bracket" aria-hidden="true">{link.filter === current ? '[' : ' '}</span
-			>{link.label}<span class="bracket" aria-hidden="true"
-				>{link.filter === current ? ']' : ' '}</span
-			>
-		</a>
 	{/each}
 </nav>
 
 <style>
-	.bracket {
+	/*
+	 * The same bracket treatment as the shell's nav: the brackets are always there, folded in and
+	 * transparent; hover or focus slides them in faintly, the current filter holds them in ochre.
+	 * They are positioned in the link's padding, so the word never moves.
+	 */
+	.tab {
+		position: relative;
+		padding: 0.25rem 0.625rem;
+		color: var(--color-text-muted);
+		transition: color var(--duration-fast) var(--ease-standard);
+	}
+	.tab:is(:hover, :focus-visible) {
+		color: var(--color-text-primary);
+	}
+	.tab[aria-current='true'] {
+		font-weight: 600;
+		color: var(--color-text-primary);
+	}
+	.tab::before,
+	.tab::after {
+		position: absolute;
+		top: 0.25rem;
 		color: var(--color-accent-secondary);
-		white-space: pre;
+		opacity: 0;
+		transition:
+			opacity var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
+	}
+	.tab::before {
+		content: '[' / '';
+		left: 0;
+		transform: translateX(0.35em);
+	}
+	.tab::after {
+		content: ']' / '';
+		right: 0;
+		transform: translateX(-0.35em);
+	}
+	.tab:is(:hover, :focus-visible)::before,
+	.tab:is(:hover, :focus-visible)::after {
+		opacity: 0.55;
+		transform: none;
+	}
+	.tab[aria-current='true']::before,
+	.tab[aria-current='true']::after {
+		opacity: 1;
+		transform: none;
 	}
 </style>

@@ -30,11 +30,22 @@
 	}
 	.key {
 		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-fast) var(--ease-quart);
 	}
-	.hint:hover,
-	.hint:hover .key {
+	.key {
+		display: inline-block;
+	}
+	.hint:is(:hover, :focus-visible),
+	.hint:is(:hover, :focus-visible) .key {
 		color: var(--color-accent);
+	}
+	.hint:is(:hover, :focus-visible) .key {
+		transform: translateY(-1px);
+	}
+	.hint:active .key {
+		transform: translateY(1px);
 	}
 	@media (hover: hover) and (pointer: fine) and (min-width: 640px) {
 		.hint {

@@ -191,7 +191,7 @@
 				// (Tab away, click elsewhere) must close the popup.
 				close();
 			}}
-			class="w-full border border-border bg-background px-2.5 py-1.5 text-sm text-text-primary transition-colors duration-fast ease-standard placeholder:text-text-muted focus:border-accent focus:outline-none aria-[invalid=true]:border-danger"
+			class="well w-full px-2.5 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:outline-none aria-[invalid=true]:border-danger"
 		/>
 
 		{#if suggestions.length > 0}
@@ -204,15 +204,16 @@
 				id={listboxId}
 				role="listbox"
 				aria-label="{label} contact suggestions"
-				class="absolute z-10 mt-1 max-h-64 w-full overflow-y-auto border border-border bg-surface py-1"
+				class="absolute z-10 mt-1 max-h-64 w-full animate-[slip-open_var(--duration)_var(--ease-standard)] overflow-y-auto border border-border bg-raised py-1"
 			>
 				{#each suggestions as contact, index (contact.email)}
 					<li
 						id="{listboxId}-{index}"
 						role="option"
 						aria-selected={index === activeIndex}
-						class="cursor-pointer px-2.5 py-1.5 hover:bg-background {index === activeIndex
-							? 'bg-background'
+						class="cursor-pointer px-2.5 py-1.5 transition-colors duration-fast ease-standard hover:bg-surface {index ===
+						activeIndex
+							? 'bg-surface'
 							: ''}"
 						onmousedown={(event) => {
 							// Keeps focus in the input, so the field doesn't blur-and-close out

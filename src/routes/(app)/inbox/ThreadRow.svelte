@@ -212,9 +212,8 @@
 					</span>
 				{/if}
 				{#if thread.messageCount > 1}
-					<span
-						class="shrink-0 border border-border px-1 text-2xs text-text-muted"
-						title="{thread.messageCount} messages">{thread.messageCount}</span
+					<span class="count shrink-0 px-1 text-2xs" title="{thread.messageCount} messages"
+						>{thread.messageCount}</span
 					>
 				{/if}
 				<time
@@ -281,8 +280,9 @@
 				title={starred ? 'Unstar' : 'Star'}
 				class="star px-3 pt-3 pb-2 text-sm font-bold sm:px-4"
 				class:on={starred}
+				class:plant={optimistic === true}
 			>
-				<span aria-hidden="true">|&gt;</span>
+				<span aria-hidden="true" class="flag">|&gt;</span>
 			</button>
 		</form>
 	</div>
@@ -293,8 +293,14 @@
 	.row:has(:global(input[type='checkbox']:checked)) {
 		background-color: var(--color-raised);
 	}
+	/* Pressing a row sinks it back toward the plate for an instant: the click is heard. */
+	.row:has(a[data-thread-link]:active) {
+		background-color: color-mix(in srgb, var(--color-raised) 55%, var(--color-surface));
+		transition-duration: var(--duration-instant);
+	}
 
 	/*
+	 * Row actions slide in from the right over the date's place, which fades out under them.
 	 * Transparent rather than `visibility: hidden`: hidden controls drop out of the tab order,
 	 * and Chrome then sends Tab from the row's link to the page body. Transparent ones stay
 	 * reachable and appear as keyboard focus reaches the row.
@@ -302,26 +308,35 @@
 	.row-actions {
 		opacity: 0;
 		pointer-events: none;
+		transform: translateX(8px);
+		transition:
+			opacity var(--duration-fast) var(--ease-standard),
+			transform var(--duration) var(--ease-quart);
+	}
+	.date {
 		transition: opacity var(--duration-fast) var(--ease-standard);
 	}
 	.row:has(:global(:focus-visible)) .row-actions {
 		opacity: 1;
 		pointer-events: auto;
+		transform: none;
 	}
 	.row:has(:global(:focus-visible)) .date {
-		visibility: hidden;
+		opacity: 0;
 	}
 	/* Hover is a pointer affordance only: on a touch screen the toolbar carries these. */
 	@media (hover: hover) {
 		.row:hover .row-actions {
 			opacity: 1;
 			pointer-events: auto;
+			transform: none;
 		}
 		.row:hover .date {
-			visibility: hidden;
+			opacity: 0;
 		}
 	}
 	.row-op {
+		display: inline-block;
 		min-height: 1.5rem;
 		padding: 0.375rem 0.5rem;
 		font-size: var(--text-xs);
@@ -330,10 +345,17 @@
 		line-height: 1;
 		color: var(--color-text-muted);
 		cursor: pointer;
-		transition: color var(--duration-fast) var(--ease-standard);
+		transition:
+			color var(--duration-fast) var(--ease-standard),
+			transform var(--duration-fast) var(--ease-quart);
 	}
-	.row-op:hover {
+	.row-op:is(:hover, :focus-visible) {
 		color: var(--color-accent);
+		transform: translateY(-1px);
+	}
+	.row-op:active {
+		transform: translateY(1px);
+		transition-duration: var(--duration-instant);
 	}
 	.row-op.unread {
 		color: var(--color-accent);
@@ -342,16 +364,41 @@
 		outline-offset: -1px;
 	}
 
+	/* The message count: a neatline chip that warms with its row. */
+	.count {
+		border: 1px solid var(--color-border);
+		color: var(--color-text-muted);
+		transition: border-color var(--duration-fast) var(--ease-standard);
+	}
+	.row:is(:hover, :focus-within) .count {
+		border-color: var(--color-text-muted);
+	}
+
 	.star {
 		align-self: flex-start;
 		color: var(--color-border);
 		transition: color var(--duration-fast) var(--ease-standard);
 	}
+	.star .flag {
+		display: inline-block;
+		transition: transform var(--duration) var(--ease-quart);
+	}
 	.row:hover .star:not(.on) {
 		color: var(--color-text-muted);
 	}
-	.star:hover,
+	.star:is(:hover, :focus-visible),
 	.star.on {
 		color: var(--color-accent-secondary);
+	}
+	.star:is(:hover, :focus-visible) .flag {
+		transform: translateY(-1px);
+	}
+	.star:active .flag {
+		transform: translateY(1px);
+		transition-duration: var(--duration-instant);
+	}
+	/* Starring plants the flag: it drops in from just above (`plant`, layout.css). */
+	.star.plant .flag {
+		animation: plant var(--duration-slow) var(--ease-standard);
 	}
 </style>

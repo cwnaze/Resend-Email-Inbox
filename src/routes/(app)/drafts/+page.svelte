@@ -13,6 +13,7 @@
 	import { plate } from '$lib/ascii/plate';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import ErrorMessage from '$lib/components/ErrorMessage.svelte';
+	import { reveal, stagger } from '$lib/motion';
 	import { relativeTime } from '$lib/inbox/format';
 	import type { ActionData, PageData } from './$types';
 
@@ -39,7 +40,7 @@
 </svelte:head>
 
 <div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
-	<section use:plate={1} class="flex min-h-[60vh] flex-col plate">
+	<section use:plate={1} class="enter-plate flex min-h-[60vh] flex-col plate">
 		<header
 			class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
 		>
@@ -66,9 +67,13 @@
 			</div>
 		{:else}
 			<ul class="flex flex-col">
-				{#each data.drafts as draft (draft.id)}
+				{#each data.drafts as draft, i (draft.id)}
 					{@const confirming = data.confirmingId === draft.id}
+					{@const enter = stagger(i)}
 					<li
+						style={enter}
+						use:reveal
+						class:enter-row={enter !== null}
 						class="group grid grid-cols-[minmax(0,1fr)_auto] items-start border-b border-border/70 transition-colors duration-fast ease-standard focus-within:bg-raised hover:bg-raised"
 					>
 						<a
@@ -130,22 +135,20 @@
 										type="submit"
 										autofocus
 										aria-label={`Confirm: discard draft to ${draft.recipients}`}
-										class="action danger-strong"
+										class="act act-destroy"
 									>
-										<span aria-hidden="true">[</span>Discard<span aria-hidden="true">]</span>
+										Discard
 									</button>
-									<a href={draftsHref} class="action">
-										<span aria-hidden="true">[</span>Keep<span aria-hidden="true">]</span>
-									</a>
+									<a href={draftsHref} class="act"> Keep </a>
 								</form>
 							{:else}
 								<a
 									href={confirmHref(draft.id)}
 									data-sveltekit-noscroll
 									aria-label={`Discard draft to ${draft.recipients}`}
-									class="action danger"
+									class="act act-quiet act-danger"
 								>
-									<span aria-hidden="true">[</span>Discard<span aria-hidden="true">]</span>
+									Discard
 								</a>
 							{/if}
 						</div>
@@ -155,34 +158,3 @@
 		{/if}
 	</section>
 </div>
-
-<style>
-	.action {
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-primary);
-		white-space: nowrap;
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover,
-	.action:hover span {
-		color: var(--color-accent);
-	}
-	.action.danger {
-		color: var(--color-text-muted);
-	}
-	.action.danger:hover,
-	.action.danger:hover span,
-	.action.danger-strong,
-	.action.danger-strong span {
-		color: var(--color-danger);
-	}
-	.action.danger-strong:hover {
-		text-decoration: underline;
-		text-underline-offset: 3px;
-	}
-</style>

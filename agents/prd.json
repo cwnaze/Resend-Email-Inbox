@@ -681,6 +681,25 @@
       "priority": 43,
       "passes": true,
       "notes": "x calls provideListSelection's toggle once the bulk-selection feature provides it (src/lib/shortcuts/list-cursor.ts); until then it clicks a checkbox in the cursor row if there is one. List actions apply to the selection when one is provided and non-empty."
+    },
+    {
+      "id": "US-M09",
+      "title": "Motion and polish: the app feels finished and alive",
+      "description": "As the owner, I want the app to load, scroll and answer the pointer and keyboard like a finished product inside its contour-chart world, without ever making me wait.",
+      "acceptanceCriteria": [
+        "A motion system in tokens (instant/fast/default/slow/enter/focal durations, standard/quart/exit easings, stagger) and reusable primitives: .enter-plate, .enter-row with stagger()/entersAt() from $lib/motion, and the use:reveal action (one shared IntersectionObserver), not ad hoc keyframes per component",
+        "Load: plates land with their hachure shadow settling from two levels higher (field.ts), BigAscii is inked column by column over a pencil draft before its terraces slide, list rows arrive in a stagger capped at 10 steps and 16 rows, and the field fades in on its first frame",
+        "Route changes in the (app) shell are a view transition of <main> only (path or mailbox change); the theme toggle cross-fades; a navigation slower than 150ms shows a survey line",
+        "Scroll: content below the fold rises in once as it scrolls into view; nothing is hidden before a script has seen it off screen",
+        "Hover, focus and press on every control through shared classes (.act bracketed actions whose brackets breathe, .btn-primary ink-fill, .btn, .link-hachure drawn underline, .well) plus nav/tab brackets sliding in, the wordmark wave, row actions sliding in, glyph lifts, the star planted, the check inked, kbd keys lifting; keyboard focus matches hover",
+        "Polish: the inbox header's N unread is the real count for the view; select boxes sit on the sender's line; row-shaped skeleton; contacts/drafts/toast/notices/compose use the same button and action classes; a root error page on the chart; recipient suggestions on the raised band",
+        "prefers-reduced-motion: entrances become a short fade in place, no reveal wait, view transition, ink sweep or lift; hover color changes stay",
+        "Measured on the production build: 60 rAF/s and no long tasks idle, scrolling and hovering at 390x844 under 4x CPU throttle; the only long task on a client navigation is the route render, identical with reduced motion",
+        "npm run check 0 errors; npm run lint clean except the known no-control-regex error; DESIGN.md, .impeccable/design.json and docs/notes/ui.md record the motion system"
+      ],
+      "priority": 44,
+      "passes": true,
+      "notes": "Verified with Playwright screenshots and recorded sequences at 1440x900 and 390x844, both themes, with and without reduced motion, against npm run dev:local and a vite build + preview."
     }
   ]
 }
