@@ -39,7 +39,10 @@ const ddl = [
 		subject text not null,
 		last_message_at integer not null,
 		is_read integer default false not null,
-		created_at integer default (unixepoch('subsec') * 1000) not null
+		created_at integer default (unixepoch('subsec') * 1000) not null,
+		is_starred integer default 0 not null,
+		archived_at integer,
+		trashed_at integer
 	)`,
 	`create index threads_last_message_at_idx on threads (last_message_at)`,
 	`create table emails (
