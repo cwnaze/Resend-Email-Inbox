@@ -42,7 +42,7 @@
 				>/\/\</span
 			>
 			<!-- On a phone the mark alone: the full wordmark plus four controls won't fit 375px. -->
-			<span class="sr-only sm:not-sr-only">dusk<span class="text-text-muted">//</span>inbox</span>
+			<span class="sr-only sm:not-sr-only">inbox</span>
 		</a>
 
 		<nav aria-label="Sections" class="flex items-center">

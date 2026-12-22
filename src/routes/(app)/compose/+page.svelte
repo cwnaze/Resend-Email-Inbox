@@ -159,7 +159,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.context === null ? 'Compose' : heading} — dusk inbox</title>
+	<title>{data.context === null ? 'Compose' : heading} — Inbox</title>
 </svelte:head>
 
 <div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">

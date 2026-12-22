@@ -30,7 +30,7 @@
 </script>
 
 <svelte:head>
-	<title>dusk // inbox — design tokens</title>
+	<title>Inbox — design tokens</title>
 </svelte:head>
 
 <main class="min-h-screen p-8 text-text-primary">

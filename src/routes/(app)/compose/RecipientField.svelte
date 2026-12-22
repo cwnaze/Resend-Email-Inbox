@@ -11,7 +11,7 @@
 	 *
 	 * The suggestion list is a hand-rolled ARIA combobox rather than a
 	 * `<datalist>`: `<datalist>` renders browser-native chrome that can't be
-	 * themed to the Dusk Terminal surface, matches on the *whole* field value
+	 * themed to the app's surfaces, matches on the *whole* field value
 	 * (so it stops suggesting the moment the field holds `a@b.com, ` and a second
 	 * fragment), and is not reliably driveable for the browser verification this
 	 * story is graded on.

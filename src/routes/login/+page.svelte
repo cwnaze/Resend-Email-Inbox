@@ -14,6 +14,21 @@
 	import BigAscii from '$lib/ascii/BigAscii.svelte';
 	import { plate } from '$lib/ascii/plate';
 
+	// A greeting for the owner's own time of day. The server doesn't know their clock, so it is set
+	// on the client; the line keeps its height until then, so nothing below it moves.
+	let greeting = $state('');
+	$effect(() => {
+		const hour = new Date().getHours();
+		greeting =
+			hour < 5
+				? 'up late'
+				: hour < 12
+					? 'good morning'
+					: hour < 18
+						? 'good afternoon'
+						: 'good evening';
+	});
+
 	type Step = 'request' | 'code';
 
 	let step = $state<Step>('request');
@@ -138,23 +153,23 @@
 </script>
 
 <svelte:head>
-	<title>Log in — dusk</title>
+	<title>Log in — Inbox</title>
 </svelte:head>
 
 <!--
-	The one screen that is all chart: the contour field fills the page, the wordmark stands on it
-	in big extruded ASCII, and the single action sits on a raised plate.
+	The one screen that is all chart: the contour field fills the page, a big extruded ASCII HELLO
+	stands on it with a time-of-day greeting under it, and the single action sits on a raised plate.
 -->
 <main class="flex min-h-dvh items-center justify-center p-5 text-text-primary">
 	<div class="flex w-full max-w-[420px] flex-col items-stretch gap-7">
 		<h1 class="flex flex-col gap-3">
-			<span class="sr-only">dusk inbox</span>
+			<span class="sr-only">Hello{greeting ? `, ${greeting}` : ''}</span>
 			<!-- An occluder (level 0): contours stop short of the lettering, but it casts no shadow. -->
-			<span use:plate={0} class="block"><BigAscii text="dusk" max={44} /></span>
+			<span use:plate={0} class="block"><BigAscii text="hello" max={44} /></span>
 			<span
 				aria-hidden="true"
-				class="pl-1 text-sm font-semibold tracking-tight text-text-muted stretch-wide"
-				><span class="text-accent-secondary">//</span> inbox</span
+				class="min-h-[1.3rem] pl-1 text-sm font-semibold tracking-tight text-text-muted stretch-wide"
+				>{#if greeting}<span class="text-accent-secondary">//</span> {greeting}{/if}</span
 			>
 		</h1>
 

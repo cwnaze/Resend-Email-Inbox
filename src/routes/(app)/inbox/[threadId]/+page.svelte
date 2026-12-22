@@ -18,7 +18,7 @@
 </script>
 
 <svelte:head>
-	<title>{data.subject || 'Thread'} — dusk inbox</title>
+	<title>{data.subject || 'Thread'} — Inbox</title>
 </svelte:head>
 
 <!--

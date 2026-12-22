@@ -195,7 +195,7 @@ A hypsometric ramp of deep blue chart-water rising to slate plates, with pale ch
 
 ### Hierarchy
 
-- **Display** (700 face over 300 terraces, fluid: the smaller of a per-use max, 22px by default and 44px for the login wordmark, and the size that fits the container; never below 9px; line-height 0.92): big ASCII lettering for page headings (INBOX, COMPOSE / REPLY / FORWARD, CONTACTS), the login wordmark DUSK and the thread 404.
+- **Display** (700 face over 300 terraces, fluid: the smaller of a per-use max, 22px by default and 44px for the login greeting, and the size that fits the container; never below 9px; line-height 0.92): big ASCII lettering for page headings (INBOX, COMPOSE / REPLY / FORWARD, CONTACTS), the login greeting HELLO and the thread 404.
 - **Headline** (600, 15px, 1.375, wide): the subject at the head of a conversation. Wide and balanced, because subjects are dynamic and must stay legible type, never lettering.
 - **Title** (600, 13px): sender names, empty-state messages, the wordmark (bold, wide), primary buttons.
 - **Body** (400, 13px, 1.3rem line): the base of the app. Plain-text mail bodies use the same size at a relaxed 1.625 line, capped at 68ch.
@@ -214,7 +214,7 @@ Pages are a single centered plate on open ground: `max-width: 860px`, with 12px 
 
 A conversation renders each message as its own plate, separated by a 28px gap, so the thread reads as stacked terraces with shadows between. The inbox plate holds, top to bottom: the lettering head with counts, a sunken search and filter strip, then hairline-divided rows (12px vertical, a 1.5rem gutter column for the unread marker that keeps its width either way, so marking a thread read never shifts text). Reading measure is 68ch for plain text and 72ch for the mail frame.
 
-Everything works at 375px with no horizontal scroll: the wordmark collapses to the `/\/\` mark under `sm`, the theme toggle shortens to `[)]` / `[*]` under `md`, and big lettering stacks rather than shrinking past 9px. The login is the one screen that is all chart: a 420px column with the DUSK lettering and a single lifted plate.
+Everything works at 375px with no horizontal scroll: the wordmark collapses to the `/\/\` mark under `sm`, the theme toggle shortens to `[)]` / `[*]` under `md`, and big lettering stacks rather than shrinking past 9px. The login is the one screen that is all chart: a 420px column with the HELLO lettering over a time-of-day greeting and a single lifted plate.
 
 ## Elevation & Depth
 
@@ -271,7 +271,7 @@ Bracketed and outlined, never filled at rest.
 ### Navigation
 
 - **Top band:** sunken at 85% with a 2px backdrop blur and a neatline beneath; 56px tall. Links are 12px survey gray, hover chart-text; the current section is chart-text inside ochre `[ ]` brackets with `aria-current="page"`. Filter tabs (All / Unread / Read) use the same bracket treatment in 600 weight.
-- **Theme toggle:** `[dusk]` / `[day]` from `md` up, `[)]` / `[*]` below, survey gray to chart-text on hover.
+- **Theme toggle:** `[night]` / `[day]` from `md` up, `[)]` / `[*]` below, survey gray to chart-text on hover.
 
 ### Thread Row
 

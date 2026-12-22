@@ -1,5 +1,5 @@
 /**
- * Dusk Terminal theme toggle.
+ * Theme toggle (night by default, and a light "day" theme).
  *
  * Tokens themselves live as CSS custom properties in src/routes/layout.css:
  * `:root` (and `[data-theme="dark"]`) define the dark palette, a
@@ -47,7 +47,7 @@ export function applyTheme(theme: Theme | null): void {
 }
 
 export function toggleTheme(): void {
-	// No explicit choice means dusk: the redesign makes dark the default whatever the OS prefers
+	// No explicit choice means night: the redesign makes dark the default whatever the OS prefers
 	// (layout.css), so the first toggle always goes to the daylight chart.
 	const effectiveCurrent = themeState.current ?? 'dark';
 	applyTheme(effectiveCurrent === 'dark' ? 'light' : 'dark');
