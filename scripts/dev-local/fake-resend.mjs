@@ -53,7 +53,7 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 		const id = crypto.randomUUID();
 		const now = new Date();
 		const from = String(msg.from || 'Someone <someone@example.com>');
-		const to = listOf(msg.to).length ? listOf(msg.to) : ['casey@caseynazelrod.com'];
+		const to = listOf(msg.to).length ? listOf(msg.to) : ['owner@example.com'];
 		const messageId = `<${id}@dev.local>`;
 		const attachments = (msg.attachments || []).map((a) => {
 			const attId = crypto.randomUUID();

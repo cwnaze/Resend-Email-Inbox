@@ -13,7 +13,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import * as schema from '../db/schema';
 import type { Database } from '../db/types';
-import { CONTACT_MAILBOX, storeContactSubmission, validateSubmission } from './submission';
+import { storeContactSubmission, validateSubmission } from './submission';
+
+// Any inbox address will do: the mailbox is passed in, as the route passes INBOX_EMAIL.
+const CONTACT_MAILBOX = 'owner@example.com';
 
 const dbPath = join(mkdtempSync(join(tmpdir(), 'contact-verify-')), 'test.db');
 const client = createClient({ url: `file:${dbPath}` });
@@ -36,7 +39,10 @@ const ddl = [
 		subject text not null,
 		last_message_at integer not null,
 		is_read integer default false not null,
-		created_at integer default (unixepoch('subsec') * 1000) not null
+		created_at integer default (unixepoch('subsec') * 1000) not null,
+		is_starred integer default 0 not null,
+		archived_at integer,
+		trashed_at integer
 	)`,
 	`create index threads_last_message_at_idx on threads (last_message_at)`,
 	`create table emails (
@@ -98,7 +104,7 @@ check(
 );
 
 // --- storage ---
-const first = await storeContactSubmission(db, {
+const first = await storeContactSubmission(db, CONTACT_MAILBOX, {
 	name: 'Casey',
 	email: 'visitor@example.com',
 	message: 'First message'
@@ -122,7 +128,7 @@ check(
 	JSON.stringify(contactRows.rows)
 );
 
-const second = await storeContactSubmission(db, {
+const second = await storeContactSubmission(db, CONTACT_MAILBOX, {
 	name: 'Casey',
 	email: 'visitor@example.com',
 	message: 'Second message'
@@ -135,7 +141,7 @@ check(
 	`threadMatch=${second.threadMatch}`
 );
 
-const other = await storeContactSubmission(db, {
+const other = await storeContactSubmission(db, CONTACT_MAILBOX, {
 	name: 'Someone Else',
 	email: 'other@example.com',
 	message: 'Hello'

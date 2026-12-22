@@ -17,7 +17,8 @@ import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import { inArray, like } from 'drizzle-orm';
 import * as schema from '../db/schema.js';
-import { attachments, contacts, emails, threads } from '../db/schema.js';
+import { attachments, contacts, drafts, emails, threads } from '../db/schema.js';
+import { countDrafts, deleteDraft, getDraftById, listDrafts, saveDraft } from '../db/drafts.js';
 import type { Database } from '../db/types.js';
 import { getAttachmentsByEmailId } from '../db/attachments.js';
 import { getThreadById, getVisibleEmailById, listThreadEmails } from '../db/emails.js';
@@ -79,10 +80,10 @@ check(
 	})()
 );
 
-const minted = newOutboundMessageId('casey@caseynazelrod.com');
+const minted = newOutboundMessageId('owner@example.com');
 check(
 	'is angle-bracketed <uuid@domain>, the form In-Reply-To arrives in',
-	/^<[0-9a-f-]{36}@caseynazelrod\.com>$/.test(minted),
+	/^<[0-9a-f-]{36}@example\.com>$/.test(minted),
 	minted
 );
 check('is unique per call', newOutboundMessageId('a@b.com') !== newOutboundMessageId('a@b.com'));
@@ -111,8 +112,9 @@ const threadIds: string[] = [];
 const emailIds: string[] = [];
 // Deleted before the emails they hang off — the remote connection enforces FKs.
 const attachmentIds: string[] = [];
+const draftIds: string[] = [];
 
-const sender = 'casey@caseynazelrod.com';
+const sender = 'owner@example.com';
 const sentAt = new Date('2020-01-02T00:00:00.000Z');
 
 try {
@@ -545,11 +547,107 @@ try {
 	});
 	check('a failed sweep is swallowed — the mail is already out', true);
 
+	// -------------------------------------------------------------------------
+	// US-M03: Bcc is stored, and drafts round-trip
+	// -------------------------------------------------------------------------
+	console.log('Bcc (US-M03)');
+	const blind = await storeSentEmail(
+		db,
+		{
+			messageId: newOutboundMessageId(sender),
+			inReplyTo: null,
+			threadId: null,
+			fromEmail: sender,
+			toEmails: [`alice@${recipientDomain}`],
+			ccEmails: [],
+			bccEmails: [`hidden@${recipientDomain}`],
+			subject: `${stamp} blind copy`,
+			bodyText: 'bcc'
+		},
+		sentAt
+	);
+	threadIds.push(blind.email.threadId);
+	emailIds.push(blind.email.id);
+	equal('the Bcc is stored on the owner’s copy', blind.email.bccEmails, [
+		`hidden@${recipientDomain}`
+	]);
+	const hiddenContact = await db
+		.select()
+		.from(contacts)
+		.where(like(contacts.email, `hidden@${recipientDomain}`));
+	check('and the Bcc’d person becomes a contact', hiddenContact.length === 1);
+	const noBcc = await getVisibleEmailById(db, first.email.id);
+	equal('a send with no Bcc stores an empty list', noBcc?.bccEmails, []);
+
+	console.log('drafts (US-M03)');
+	const draftId = crypto.randomUUID();
+	draftIds.push(draftId);
+	const draftKey = pendingAttachmentKey(crypto.randomUUID(), 'plan.txt');
+	const countBefore = await countDrafts(db);
+	const firstSave = await saveDraft(
+		db,
+		{
+			id: draftId,
+			to: 'half@',
+			cc: '',
+			bcc: '',
+			subject: `${stamp} draft`,
+			body: 'v1',
+			mode: 'reply',
+			sourceEmailId: first.email.id,
+			attachments: [{ key: draftKey, filename: 'plan.txt', sizeBytes: 9 }]
+		},
+		new Date('2020-01-03T00:00:00.000Z')
+	);
+	check('the first save creates the row', firstSave.created);
+	equal('the count follows', await countDrafts(db), countBefore + 1);
+	const secondSave = await saveDraft(
+		db,
+		{
+			id: draftId,
+			to: 'half@x.example',
+			cc: '',
+			bcc: 'b@x.example',
+			subject: `${stamp} draft`,
+			body: 'v2',
+			mode: 'reply',
+			sourceEmailId: first.email.id,
+			attachments: []
+		},
+		new Date('2020-01-03T00:01:00.000Z')
+	);
+	check('a second save of the same id updates rather than inserts', !secondSave.created);
+	equal('and the count does not move', await countDrafts(db), countBefore + 1);
+	const reread = await getDraftById(db, draftId);
+	equal(
+		'the row holds the latest text, raw as typed',
+		[reread?.toText, reread?.bccText, reread?.body],
+		['half@x.example', 'b@x.example', 'v2']
+	);
+	equal('its context survives', [reread?.mode, reread?.sourceEmailId], ['reply', first.email.id]);
+	equal(
+		'created_at stays the first save’s, updated_at moves',
+		[reread?.createdAt.toISOString(), reread?.updatedAt.toISOString()],
+		['2020-01-03T00:00:00.000Z', '2020-01-03T00:01:00.000Z']
+	);
+	const listedDrafts = await listDrafts(db);
+	check(
+		'the list contains it',
+		listedDrafts.some((row) => row.id === draftId)
+	);
+	const removedDraft = await deleteDraft(db, draftId);
+	equal('deleting returns what was deleted', removedDraft?.id, draftId);
+	check('and it is gone', (await getDraftById(db, draftId)) === undefined);
+	check('deleting again is not an error', (await deleteDraft(db, draftId)) === undefined);
+
 	// And the whole point of storing the row: it shows up in the inbox.
 	const listed = (await listInboxThreads(db)).find((row) => row.threadId === first.email.threadId);
 	check('the thread appears in the inbox list', listed !== undefined);
 	equal('its preview is the newest message', listed?.bodyText, 'sent while a sibling is unread');
 } finally {
+	if (draftIds.length > 0) {
+		await db.delete(drafts).where(inArray(drafts.id, draftIds));
+	}
 	if (attachmentIds.length > 0) {
 		await db.delete(attachments).where(inArray(attachments.id, attachmentIds));
 	}

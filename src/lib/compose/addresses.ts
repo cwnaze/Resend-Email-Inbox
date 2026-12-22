@@ -136,6 +136,11 @@ export function parseAddressList(value: string): ParsedAddressList {
 export type ComposeDraft = {
 	to: string;
 	cc: string;
+	/**
+	 * Blind copies (US-M03). Optional so a draft written before Bcc existed (and
+	 * every fixture in the verify script) still typechecks; absent means empty.
+	 */
+	bcc?: string;
 	subject: string;
 	body: string;
 };
@@ -151,8 +156,10 @@ export type ComposeValidation = {
 	 */
 	to: string[];
 	cc: string[];
+	/** Blind copies, with anything already in To or Cc removed (US-M03). */
+	bcc: string[];
 	/** Field-keyed messages, absent when that field has nothing wrong with it. */
-	errors: Partial<Record<'to' | 'cc' | 'content', string>>;
+	errors: Partial<Record<'to' | 'cc' | 'bcc' | 'content', string>>;
 };
 
 /**
@@ -191,11 +198,31 @@ export function validateComposeDraft(draft: ComposeDraft): ComposeValidation {
 		errors.cc = `Already in To: ${duplicated.join(', ')}`;
 	}
 
+	// Bcc follows Cc's rule for the same reasons (US-M03): a malformed entry is a
+	// recipient who silently never gets the mail, and an address already in To or
+	// Cc would be delivered to twice — and, worse, a "blind" copy to someone the
+	// visible headers already name is a contradiction the owner should resolve.
+	const bcc = parseAddressList(draft.bcc ?? '');
+	const visible = [...to.addresses, ...ccOnly];
+	const bccOnly = bcc.addresses.filter((address) => !visible.includes(address));
+	const bccDuplicated = bcc.addresses.filter((address) => visible.includes(address));
+	if (bcc.invalid.length > 0) {
+		errors.bcc = `Not a valid address: ${bcc.invalid.join(', ')}`;
+	} else if (bccDuplicated.length > 0) {
+		errors.bcc = `Already in To or Cc: ${bccDuplicated.join(', ')}`;
+	}
+
 	if (draft.subject.trim() === '' && draft.body.trim() === '') {
 		errors.content = 'Add a subject or a message body.';
 	}
 
-	return { valid: Object.keys(errors).length === 0, to: to.addresses, cc: ccOnly, errors };
+	return {
+		valid: Object.keys(errors).length === 0,
+		to: to.addresses,
+		cc: ccOnly,
+		bcc: bccOnly,
+		errors
+	};
 }
 
 export type ContactSuggestion = {

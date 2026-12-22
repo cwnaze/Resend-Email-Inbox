@@ -40,8 +40,12 @@ export type NewOutboundEmail = {
 	messageId: string;
 	inReplyTo: string | null;
 	fromEmail: string;
+	/** The owner's display name (INBOX_NAME) as sent; omitted or null means none. */
+	fromName?: string | null;
 	toEmails: string[];
 	ccEmails: string[];
+	/** Blind copies (US-M03); omitted means none. */
+	bccEmails?: string[];
 	subject: string;
 	bodyText: string;
 	/** Must already be sanitized if present — see `inbound/sanitize.ts`. */
@@ -163,9 +167,10 @@ export async function insertOutboundEmail(db: Database, values: NewOutboundEmail
 	const [inserted] = await db
 		.insert(emails)
 		.values({
-			...rest,
 			direction: 'outbound',
+			// Overridden by `rest` when the caller passes Bcc (US-M03).
 			bccEmails: [],
+			...rest,
 			isRead: true,
 			isDeleted: false,
 			receivedAt: sentAt
@@ -197,7 +202,13 @@ export async function touchThreadForSentMessage(
 ): Promise<void> {
 	await db
 		.update(threads)
-		.set({ lastMessageAt: sql`max(${threads.lastMessageAt}, ${messageAt.getTime()})` })
+		.set({
+			lastMessageAt: sql`max(${threads.lastMessageAt}, ${messageAt.getTime()})`,
+			// A message the owner just sent never sits in Trash waiting to be
+			// emptied (US-M01). Archive is left alone, as in any mail client:
+			// replying from the Archive doesn't pull the thread back into the Inbox.
+			trashedAt: null
+		})
 		.where(eq(threads.id, threadId));
 
 	await recomputeThreadIsRead(db, threadId);
@@ -285,7 +296,13 @@ export async function touchThreadForNewMessage(
 		.update(threads)
 		.set({
 			isRead: false,
-			lastMessageAt: sql`max(${threads.lastMessageAt}, ${messageAt.getTime()})`
+			lastMessageAt: sql`max(${threads.lastMessageAt}, ${messageAt.getTime()})`,
+			// New mail brings the thread back to the Inbox (US-M01): out of the
+			// Archive, like Gmail, and **out of Trash too** — a reply to a
+			// conversation the owner trashed is new information, and leaving it in
+			// Trash would let "Empty trash" destroy a message nobody ever saw.
+			archivedAt: null,
+			trashedAt: null
 		})
 		.where(eq(threads.id, threadId));
 }
@@ -336,15 +353,26 @@ export async function markThreadRead(db: Database, threadId: string): Promise<vo
  * pass a transaction handle — on its own this is only half of an update.
  */
 async function recomputeThreadIsRead(db: Database, threadId: string): Promise<void> {
+	await recomputeThreadsIsRead(db, [threadId]);
+}
+
+/**
+ * `recomputeThreadIsRead` for many threads in one statement (US-M01's mark
+ * read/unread act on a list of threads). The `not exists` is correlated on
+ * `threads.id`, so this *is* the single definition; the one-thread form above
+ * delegates here.
+ */
+export async function recomputeThreadsIsRead(db: Database, threadIds: string[]): Promise<void> {
+	if (threadIds.length === 0) return;
 	await db
 		.update(threads)
 		.set({
 			isRead: sql`not exists (
 				select 1 from ${emails} ue
-				where ue.thread_id = ${threadId} and ue.is_read = 0 and ue.is_deleted = 0
+				where ue.thread_id = ${threads.id} and ue.is_read = 0 and ue.is_deleted = 0
 			)`
 		})
-		.where(eq(threads.id, threadId));
+		.where(inArray(threads.id, threadIds));
 }
 
 export type SoftDeleteEmailResult = {

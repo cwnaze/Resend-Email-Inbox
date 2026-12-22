@@ -23,10 +23,18 @@ import {
 	forwardBody,
 	forwardSubject,
 	quoteOriginal,
+	replyAllRecipients,
 	replyBody,
 	replyRecipients,
 	replySubject
 } from './reply.ts';
+import {
+	draftRecipientsLabel,
+	isDraftBlank,
+	isDraftId,
+	parseDraftPayload,
+	MAX_DRAFT_BODY_LENGTH
+} from './drafts.ts';
 import {
 	MAX_ATTACHMENT_TOTAL_BYTES,
 	composeAttachmentFilename,
@@ -127,6 +135,7 @@ check('an empty draft is not sendable', validateComposeDraft(base), {
 	valid: false,
 	to: [],
 	cc: [],
+	bcc: [],
 	errors: { to: 'Add at least one recipient.', content: 'Add a subject or a message body.' }
 });
 check(
@@ -137,47 +146,53 @@ check(
 		subject: 'hi',
 		body: ''
 	}),
-	{ valid: true, to: ['a@x.com', 'bo@x.com'], cc: ['cc@x.com'], errors: {} }
+	{ valid: true, to: ['a@x.com', 'bo@x.com'], cc: ['cc@x.com'], bcc: [], errors: {} }
 );
 check(
 	'the same address in To and Cc is refused, not delivered twice',
 	validateComposeDraft({ ...base, to: 'a@x.com', cc: 'A@x.com', subject: 'hi' }),
-	{ valid: false, to: ['a@x.com'], cc: [], errors: { cc: 'Already in To: a@x.com' } }
+	{ valid: false, to: ['a@x.com'], cc: [], bcc: [], errors: { cc: 'Already in To: a@x.com' } }
 );
 check(
 	'recipient + subject is sendable',
 	validateComposeDraft({ ...base, to: 'a@x.com', subject: 'hi' }),
-	{ valid: true, to: ['a@x.com'], cc: [], errors: {} }
+	{ valid: true, to: ['a@x.com'], cc: [], bcc: [], errors: {} }
 );
 check(
 	'recipient + body only is sendable',
 	validateComposeDraft({ ...base, to: 'a@x.com', body: 'hi' }),
-	{ valid: true, to: ['a@x.com'], cc: [], errors: {} }
+	{ valid: true, to: ['a@x.com'], cc: [], bcc: [], errors: {} }
 );
 check(
 	'a body of only whitespace is no body',
 	validateComposeDraft({ ...base, to: 'a@x.com', body: '   \n  ' }),
-	{ valid: false, to: ['a@x.com'], cc: [], errors: { content: 'Add a subject or a message body.' } }
+	{
+		valid: false,
+		to: ['a@x.com'],
+		cc: [],
+		bcc: [],
+		errors: { content: 'Add a subject or a message body.' }
+	}
 );
 check(
 	'content without a recipient is not sendable',
 	validateComposeDraft({ ...base, subject: 'hi' }),
-	{ valid: false, to: [], cc: [], errors: { to: 'Add at least one recipient.' } }
+	{ valid: false, to: [], cc: [], bcc: [], errors: { to: 'Add at least one recipient.' } }
 );
 check(
 	'a malformed To blocks send and names the offender',
 	validateComposeDraft({ ...base, to: 'a@x.com, oops', subject: 'hi' }),
-	{ valid: false, to: ['a@x.com'], cc: [], errors: { to: 'Not a valid address: oops' } }
+	{ valid: false, to: ['a@x.com'], cc: [], bcc: [], errors: { to: 'Not a valid address: oops' } }
 );
 check(
 	'an empty Cc is fine (Cc is optional)',
 	validateComposeDraft({ ...base, to: 'a@x.com', cc: '', subject: 'hi' }),
-	{ valid: true, to: ['a@x.com'], cc: [], errors: {} }
+	{ valid: true, to: ['a@x.com'], cc: [], bcc: [], errors: {} }
 );
 check(
 	'a malformed Cc blocks send',
 	validateComposeDraft({ ...base, to: 'a@x.com', cc: 'nope', subject: 'hi' }),
-	{ valid: false, to: ['a@x.com'], cc: [], errors: { cc: 'Not a valid address: nope' } }
+	{ valid: false, to: ['a@x.com'], cc: [], bcc: [], errors: { cc: 'Not a valid address: nope' } }
 );
 
 console.log('activeEntry');
@@ -514,6 +529,185 @@ check(
 	unsettledAttachments([row('a', 'ready', goodKey), row('b', 'failed', null)]).map((i) => i.id),
 	['b']
 );
+
+// ---------------------------------------------------------------------------
+// US-M03: Bcc, Reply all, drafts
+// ---------------------------------------------------------------------------
+
+console.log('\nvalidateComposeDraft — Bcc');
+{
+	const base = { to: 'a@x.com', cc: 'b@x.com', subject: 's', body: '' };
+	const ok = validateComposeDraft({ ...base, bcc: 'C@x.com, c@x.com' });
+	check('a valid Bcc passes', ok.valid, true);
+	check('Bcc is parsed, lowercased and de-duplicated', ok.bcc, ['c@x.com']);
+	check('a missing Bcc means none', validateComposeDraft(base).bcc, []);
+	check(
+		'a malformed Bcc blocks the send',
+		validateComposeDraft({ ...base, bcc: 'nope' }).errors.bcc,
+		'Not a valid address: nope'
+	);
+	const dup = validateComposeDraft({ ...base, bcc: 'a@x.com, b@x.com, d@x.com' });
+	check('an address already in To or Cc is refused', dup.valid, false);
+	check('and named', dup.errors.bcc, 'Already in To or Cc: a@x.com, b@x.com');
+	check('and left out of the parsed Bcc', dup.bcc, ['d@x.com']);
+	check(
+		'Bcc alone is not a recipient',
+		validateComposeDraft({ to: '', cc: '', bcc: 'c@x.com', subject: 's', body: '' }).errors.to,
+		'Add at least one recipient.'
+	);
+}
+
+console.log('\nreplyAllRecipients');
+check(
+	'inbound: To is the sender, Cc is every other recipient minus the owner',
+	replyAllRecipients(
+		{
+			direction: 'inbound',
+			fromEmail: 'Alice@x.com',
+			toEmails: ['me@own.example', 'bob@x.com'],
+			ccEmails: ['CAROL@x.com', 'alice@x.com', 'bob@x.com']
+		},
+		'Me@Own.example'
+	),
+	{ to: ['alice@x.com'], cc: ['bob@x.com', 'carol@x.com'] }
+);
+check(
+	'outbound: To is its own To, Cc its own Cc, never the owner',
+	replyAllRecipients(
+		{
+			direction: 'outbound',
+			fromEmail: 'me@own.example',
+			toEmails: ['bob@x.com'],
+			ccEmails: ['carol@x.com', 'bob@x.com', 'me@own.example']
+		},
+		'me@own.example'
+	),
+	{ to: ['bob@x.com'], cc: ['carol@x.com'] }
+);
+check(
+	'a message to the owner alone has nobody else to copy',
+	replyAllRecipients(
+		{ direction: 'inbound', fromEmail: 'a@x.com', toEmails: ['me@own.example'], ccEmails: null },
+		'me@own.example'
+	).cc,
+	[]
+);
+check(
+	'To always matches Reply',
+	replyAllRecipients(
+		{ direction: 'inbound', fromEmail: 'a@x.com', toEmails: ['b@x.com'], ccEmails: [] },
+		'me@own.example'
+	).to,
+	replyRecipients(
+		{ direction: 'inbound', fromEmail: 'a@x.com', toEmails: ['b@x.com'] },
+		'me@own.example'
+	)
+);
+
+console.log('\ndrafts');
+{
+	const id = '0f8fad5b-d9cb-469f-a165-70867728950e';
+	const key = 'outbound/pending/7c9e6679-7425-40de-944b-e07fc1f90ae7/notes.txt';
+	check('isDraftId accepts a UUID', isDraftId(id), true);
+	check(
+		'isDraftId refuses anything else',
+		[isDraftId('x'), isDraftId(null), isDraftId(`${id} `)],
+		[false, false, false]
+	);
+	const empty = { to: ' ', cc: '', bcc: '', subject: '\n', body: '  ', attachments: [] };
+	check('whitespace everywhere is blank', isDraftBlank(empty), true);
+	check('a file alone is not blank', isDraftBlank({ ...empty, attachments: [{}] }), false);
+	check('a half-typed address is not blank', isDraftBlank({ ...empty, bcc: 'a@' }), false);
+
+	const parsed = parseDraftPayload({
+		id,
+		to: 'a@',
+		cc: '',
+		bcc: 'b@x.com',
+		subject: 'Hi',
+		body: 'draft',
+		mode: 'replyAll',
+		sourceEmailId: id,
+		attachments: [
+			{ key, filename: 'notes.txt', sizeBytes: 12 },
+			{ key: 'inbound/someone-else/file.pdf', filename: 'x', sizeBytes: 1 }
+		]
+	});
+	check('parses a draft, half-typed address kept as typed', parsed?.to, 'a@');
+	check('keeps a reply-all context', [parsed?.mode, parsed?.sourceEmailId], ['replyAll', id]);
+	check('keeps only keys this app minted', parsed?.attachments, [
+		{ key, filename: 'notes.txt', sizeBytes: 12 }
+	]);
+	check('missing text fields read as empty', parseDraftPayload({ id })?.body, '');
+	check('refuses a bad id', parseDraftPayload({ id: '../x', to: '' }), null);
+	check('refuses a non-string field', parseDraftPayload({ id, subject: 3 }), null);
+	check(
+		'refuses an unknown mode',
+		parseDraftPayload({ id, mode: 'cc-all', sourceEmailId: id }),
+		null
+	);
+	check(
+		'refuses a body over the cap rather than truncating it',
+		parseDraftPayload({ id, body: 'x'.repeat(MAX_DRAFT_BODY_LENGTH + 1) }),
+		null
+	);
+	check(
+		'a mode with no source is no context at all',
+		parseDraftPayload({ id, mode: 'reply' })?.mode,
+		null
+	);
+	check('not an object → null', parseDraftPayload('nope'), null);
+
+	check(
+		'list label: To first',
+		draftRecipientsLabel({ to: ' a@x.com, ', cc: 'b@x.com', bcc: '' }),
+		'a@x.com'
+	);
+	check(
+		'list label: falls back to Cc then Bcc',
+		draftRecipientsLabel({ to: ' , ', cc: '', bcc: 'c@x.com' }),
+		'c@x.com'
+	);
+	check(
+		'list label: nobody yet',
+		draftRecipientsLabel({ to: '', cc: '', bcc: '' }),
+		'(no recipients)'
+	);
+}
+
+// Reply all leaves out the inbox's own domain (review of US-M03): any address on it lands
+// back in this inbox, so copying the alias the mail was sent to would mail the owner.
+{
+	const inbound = {
+		direction: 'inbound' as const,
+		fromEmail: 'bob@x.com',
+		toEmails: ['sales@mydomain.com', 'carol@y.org'],
+		ccEmails: ['owner@mydomain.com', 'Dave@Z.net']
+	};
+	check(
+		'reply all: own-domain aliases and the owner are not copied',
+		replyAllRecipients(inbound, 'owner@mydomain.com'),
+		{ to: ['bob@x.com'], cc: ['carol@y.org', 'dave@z.net'] }
+	);
+	check(
+		'reply all: without an own address nothing on any domain is dropped',
+		replyAllRecipients(inbound, '').cc,
+		['sales@mydomain.com', 'carol@y.org', 'owner@mydomain.com', 'dave@z.net']
+	);
+	check(
+		'reply all: a sent original copies only its Cc, minus the own domain',
+		replyAllRecipients(
+			{
+				direction: 'outbound',
+				fromEmail: 'owner@mydomain.com',
+				toEmails: ['bob@x.com'],
+				ccEmails: ['team@mydomain.com', 'carol@y.org']
+			},
+			'owner@mydomain.com'
+		),
+		{ to: ['bob@x.com'], cc: ['carol@y.org'] }
+	);
+}
 
 console.log(`\n${passed}/${passed + failed} checks passed`);
 if (failed > 0) process.exit(1);

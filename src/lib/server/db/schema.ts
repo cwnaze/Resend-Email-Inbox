@@ -42,9 +42,26 @@ export const threads = sqliteTable(
 		isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' })
 			.notNull()
-			.default(sql`(unixepoch('subsec') * 1000)`)
+			.default(sql`(unixepoch('subsec') * 1000)`),
+		// Mailbox state (US-M01). Thread-level, like `is_read`: the mailboxes
+		// (`lib/inbox/mailbox.ts`) are views over these three columns, never a
+		// copy of the thread. Both timestamps are null when the thread is not in
+		// that state; `trashed_at` does not clear `archived_at`, so restoring a
+		// thread from Trash puts it back exactly where it was.
+		// `sql\`false\``, never `.default(false)`, on a NOT NULL column added to an existing
+		// table: drizzle-kit reads a `false` default as "no default" and its push then
+		// plans `DELETE FROM threads` to satisfy NOT NULL (run silently under --force).
+		// See docs/notes/infrastructure.md.
+		isStarred: integer('is_starred', { mode: 'boolean' })
+			.notNull()
+			.default(sql`false`),
+		archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+		trashedAt: integer('trashed_at', { mode: 'timestamp_ms' })
 	},
-	(table) => [index('threads_last_message_at_idx').on(table.lastMessageAt)]
+	(table) => [
+		index('threads_last_message_at_idx').on(table.lastMessageAt),
+		index('threads_trashed_at_idx').on(table.trashedAt)
+	]
 );
 
 export const emails = sqliteTable(
@@ -77,7 +94,10 @@ export const emails = sqliteTable(
 	(table) => [
 		uniqueIndex('emails_message_id_unique').on(table.messageId),
 		index('emails_thread_id_idx').on(table.threadId),
-		index('emails_is_read_is_deleted_idx').on(table.isRead, table.isDeleted)
+		index('emails_is_read_is_deleted_idx').on(table.isRead, table.isDeleted),
+		// The live inbox's 30s pulse (US-M08): "visible inbound mail newer than the
+		// cursor" and "the newest such email" both read this index, not the table.
+		index('emails_pulse_idx').on(table.direction, table.isDeleted, table.createdAt)
 	]
 );
 
@@ -131,4 +151,46 @@ export const sessions = sqliteTable(
 		expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull()
 	},
 	(table) => [uniqueIndex('sessions_token_hash_unique').on(table.tokenHash)]
+);
+
+/**
+ * Compose drafts (US-M03): what the owner was writing, autosaved while they write.
+ *
+ * Additive and standalone on purpose — no FK to `emails`. `source_email_id` is the
+ * message a reply/forward draft answers, but that message can be soft-deleted (or
+ * removed outright) while the draft waits, and a draft must outlive its parent the
+ * way a send does: resuming a draft whose parent is gone opens it as a new message
+ * (the compose load's `loadParent` already degrades that way). The recipient fields
+ * are the **raw text as typed**, not parsed lists: a draft is by definition not yet
+ * valid, and parsing would drop the half-typed address the owner comes back to
+ * finish. `attachments` is the picked files' `PendingAttachment[]` (keys under
+ * `outbound/pending/`, already in R2 — the direct-upload design means a draft only
+ * has to remember the keys).
+ */
+export const drafts = sqliteTable(
+	'drafts',
+	{
+		id: text('id')
+			.primaryKey()
+			.$defaultFn(() => crypto.randomUUID()),
+		toText: text('to_text').notNull().default(''),
+		ccText: text('cc_text').notNull().default(''),
+		bccText: text('bcc_text').notNull().default(''),
+		subject: text('subject').notNull().default(''),
+		body: text('body').notNull().default(''),
+		/** How the compose screen was opened; null for a new message. */
+		mode: text('mode', { enum: ['reply', 'replyAll', 'forward'] }),
+		sourceEmailId: text('source_email_id'),
+		attachments: text('attachments', { mode: 'json' })
+			.notNull()
+			.$type<{ key: string; filename: string; sizeBytes: number }[]>()
+			.default(sql`'[]'`),
+		createdAt: integer('created_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.default(sql`(unixepoch('subsec') * 1000)`),
+		updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+			.notNull()
+			.default(sql`(unixepoch('subsec') * 1000)`)
+	},
+	(table) => [index('drafts_updated_at_idx').on(table.updatedAt)]
 );

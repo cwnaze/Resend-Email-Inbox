@@ -18,6 +18,8 @@
 	 * *this* document, only into the sandboxed one.
 	 */
 	import { resolve } from '$app/paths';
+	import { page } from '$app/state';
+	import { threadActionSearch } from '$lib/inbox/thread-ops';
 	import type { ResolvedPathname } from '$app/types';
 	import EmailHtmlBody from './EmailHtmlBody.svelte';
 	import AttachmentList from './AttachmentList.svelte';
@@ -41,6 +43,8 @@
 			blockedImageCount: number;
 			body: string;
 			attachments: { id: string; filename: string; size: string }[];
+			/** Whether Reply all would copy anyone Reply does not (US-M03). */
+			canReplyAll: boolean;
 		};
 	}
 
@@ -58,6 +62,12 @@
 	// appended, and the id is percent-encoded on the way in.
 	const replyHref = $derived(
 		`${resolve('/(app)/compose')}?replyTo=${encodeURIComponent(message.id)}` as ResolvedPathname
+	);
+
+	// Reply all (US-M03), the same shape again: compose reads every recipient of
+	// this row server-side and pre-fills To with the sender, Cc with the rest.
+	const replyAllHref = $derived(
+		`${resolve('/(app)/compose')}?replyAll=${encodeURIComponent(message.id)}` as ResolvedPathname
 	);
 
 	// Forward (US-H04), built the same way and carrying the same single thing: the
@@ -138,11 +148,7 @@
 			rendering; open is one click away when it isn't.
 		-->
 		<details class="mt-3 max-w-[68ch]">
-			<summary
-				class="cursor-pointer text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-			>
-				Plain-text version
-			</summary>
+			<summary class="link-hachure cursor-pointer text-xs">Plain-text version</summary>
 			<pre
 				class="mt-2 text-sm leading-relaxed break-words whitespace-pre-wrap text-text-primary">{message.body}</pre>
 		</details>
@@ -188,50 +194,35 @@
 			`aria-label` names the message for the same reason Delete's does: a thread
 			renders one of each per message.
 		-->
-		<a href={replyHref} aria-label={`Reply to message from ${message.sender}`} class="action">
-			<span aria-hidden="true">[</span>Reply<span aria-hidden="true">]</span>
+		<a href={replyHref} aria-label={`Reply to message from ${message.sender}`} class="act"
+			>Reply
 		</a>
+		<!--
+			Reply all (US-M03): beside Reply, and only when it would reach someone Reply
+			does not — a message to the owner alone has no "all" to reply to.
+		-->
+		{#if message.canReplyAll}
+			<a href={replyAllHref} aria-label={`Reply all to message from ${message.sender}`} class="act"
+				>Reply&nbsp;all
+			</a>
+		{/if}
 		<!--
 			Forward (US-H04). A GET link like Reply, for the same reasons — opening a
 			pre-filled compose screen changes nothing — and carrying only this
 			message's id.
 		-->
-		<a href={forwardHref} aria-label={`Forward message from ${message.sender}`} class="action">
-			<span aria-hidden="true">[</span>Forward<span aria-hidden="true">]</span>
+		<a href={forwardHref} aria-label={`Forward message from ${message.sender}`} class="act"
+			>Forward
 		</a>
-		<form method="POST" action="?/deleteMessage">
+		<!-- The page's query (?box=…) rides in the action URL, or the action would lose it. -->
+		<form method="POST" action={threadActionSearch('deleteMessage', page.url.searchParams)}>
 			<input type="hidden" name="emailId" value={message.id} />
 			<button
 				type="submit"
 				aria-label={`Delete message from ${message.sender}`}
-				class="action danger"
-			>
-				<span aria-hidden="true">[</span>Delete<span aria-hidden="true">]</span>
+				class="act act-quiet act-danger"
+				>Delete
 			</button>
 		</form>
 	</footer>
 </article>
-
-<style>
-	.action {
-		padding: 0.25rem 0.5rem;
-		font-size: var(--text-xs);
-		color: var(--color-text-primary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action span {
-		color: var(--color-accent-secondary);
-		transition: color var(--duration-fast) var(--ease-standard);
-	}
-	.action:hover,
-	.action:hover span {
-		color: var(--color-accent);
-	}
-	.action.danger {
-		color: var(--color-text-muted);
-	}
-	.action.danger:hover,
-	.action.danger:hover span {
-		color: var(--color-danger);
-	}
-</style>

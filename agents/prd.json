@@ -558,6 +558,148 @@
       "priority": 37,
       "passes": true,
       "notes": "Built with the impeccable skill, code-led, with the direction pinned by the owner's brief (no interview: the owner was asleep). Mail HTML stays on a white sheet (srcdoc), a deliberate product constraint."
+    },
+    {
+      "id": "US-L02",
+      "title": "Domain-agnostic mail identity: no hardcoded domain or owner address",
+      "description": "As anyone deploying this inbox on their own Resend domain, I want every sending and filing address to come from configuration, so the app works on any domain without code changes.",
+      "acceptanceCriteria": [
+        "INBOX_EMAIL is the address outbound mail is sent as and contact-form mail is filed under; INBOX_NAME optionally signs the contact auto-reply",
+        "Login codes come from auth@<INBOX_EMAIL's domain>, the contact auto-reply from no-reply@<that domain>",
+        "The contact endpoint's default CORS origins derive from the same domain; set-cors.mts takes APP_ORIGIN",
+        "No literal domain remains in app code; .env.example documents the new variables",
+        "npm run check passes; lint passes apart from errors already on main; the contact and outbound verify scripts pass on dev:local"
+      ],
+      "priority": 38,
+      "passes": true,
+      "notes": "Production needs INBOX_EMAIL set in Vercel before this merges, or login-code sending fails (the send throws INBOX_EMAIL is not set)."
+    },
+    {
+      "id": "US-M01",
+      "title": "Mailboxes (Inbox, Starred, Sent, Archive, Trash) and thread actions with an Undo toast",
+      "description": "As the owner, I want the standard mailboxes and thread actions of any real mail client (star, archive, trash, restore, mark unread, delete forever, empty trash), with an Undo toast for the reversible ones, so I can triage mail instead of only reading it.",
+      "acceptanceCriteria": [
+        "threads gains is_starred, archived_at, trashed_at (additive); Inbox = not archived and not trashed, Starred = starred and not trashed, Sent = has a visible outbound email and not trashed, Archive = archived and not trashed, Trash = trashed",
+        "New inbound mail un-archives and un-trashes its thread; a sent message un-trashes its thread (archive unchanged)",
+        "The shell has a mailbox band with the Inbox unread count; the list URL carries ?box=, listInboxThreads takes a mailbox and stays one query, and filter and search work in every mailbox",
+        "Each mailbox has its own BigAscii heading and empty state",
+        "The thread page offers star/unstar, archive/move to Inbox, trash/restore, mark unread (returns to the list) and, in Trash only, delete forever behind a confirmation that removes the emails, attachment rows and their R2 objects; Trash offers Empty trash behind a confirmation",
+        "A reusable toast (src/lib/components/toast.svelte.ts + Toaster.svelte) shows Archived / Moved to Trash / Starred etc. with Undo, from the thread page and the list's star toggle",
+        "Every action is a form action that validates the session itself, works without JavaScript (303 back to the same view) and takes a list of thread ids",
+        "npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list.mts and verify-schema.mts pass on dev:local"
+      ],
+      "priority": 39,
+      "passes": true,
+      "notes": "Production needs `npm run db:push` for the three new threads columns and the threads_trashed_at_idx index before this deploys."
+    },
+    {
+      "id": "US-M03",
+      "title": "Compose quality of life: drafts, Reply all, Bcc, send shortcut, sent notice",
+      "description": "As the owner, I want compose to behave like a real mail client: what I write is saved as a draft I can come back to, I can reply to everyone or blind-copy someone, send from the keyboard, and see that a message went out.",
+      "acceptanceCriteria": [
+        "Compose autosaves server-side to a new drafts table (debounced, and with keepalive when the page is left): To/Cc/Bcc/subject/body as typed, the reply/reply-all/forward context and the picked attachments' pending R2 keys; the header shows Saving\u2026 / Saved / Not saved",
+        "/drafts lists every draft (recipients, subject, snippet, time, mode, file count), most recent first; a row resumes the draft in compose with its fields, files and context; Discard asks first",
+        "Sending a draft deletes it; discarding from compose asks first and sweeps the draft's pending files",
+        "The shell nav has Drafts with a count after Contacts, and scrolls sideways on a phone instead of overflowing at 375px",
+        "Reply all sits beside Reply on any message where it would copy someone: To is the sender, Cc everyone else minus the owner's own address",
+        "A + Bcc toggle like Cc; Bcc is validated like Cc (malformed or already in To/Cc blocks the send), sent via Resend's bcc, stored in emails.bcc_emails and upserted as a contact",
+        "Cmd/Ctrl+Enter sends when Send is enabled; Escape only closes an open autocomplete",
+        "A successful send redirects to the reply's thread (or the inbox) and shows a one-shot Sent toast there, keeping the delivered-but-not-stored warning",
+        "Every mutating action (autosave endpoint, both discard actions, send) validates the session itself; npm run check passes; lint passes apart from the existing submission.ts error; verify-compose-addresses, verify-outbound-send and verify-schema pass on dev:local"
+      ],
+      "priority": 40,
+      "passes": true,
+      "notes": "SentToast.svelte lives in src/routes/(app)/compose/ on purpose: a shared toast component is being built concurrently in src/lib/components/ and should absorb it. The Drafts nav link was placed after Contacts pending the merge with the Inbox/Starred/Sent/Archive/Trash nav work."
+    },
+    {
+      "id": "US-M05",
+      "title": "Real email search (operators, body text) and keyset paging with Load more",
+      "description": "As the owner, I want to search my mail the way I search Gmail (by sender, recipient, subject, attachment, state, mailbox, date and body text) and page past the first 50 threads, so I can find any message I have kept.",
+      "acceptanceCriteria": [
+        "The search box accepts from:, to: (To or Cc), subject:, has:attachment, is:unread, is:read, is:starred, in:inbox|starred|sent|archive|trash|anywhere, before:YYYY-MM-DD, after:YYYY-MM-DD, quoted phrases, and bare words matching subject, sender, recipients and body text",
+        "Parsing is a pure function (parseInboxSearch in lib/inbox/search.ts); a malformed operator is searched as literal text rather than dropped; covered by verify-inbox-list.mts",
+        "listInboxThreads stays one query; every term is a predicate over the thread's visible (non-deleted) emails, inside the same where as mailbox and filter",
+        "A small operator hint under the search box opens a legend whose entries type the operator into the box",
+        "With a search active, an 'N results for <q> in <mailbox> [Clear]' line is announced as a status; matched terms are highlighted in the subject and snippet, and the snippet moves to the first body hit",
+        "Keyset pagination on (last_message_at, id): a Load more link at the list's foot (?through=<cursor>) appends the next page without a full reload or scroll jump, shows 'N of total', keeps the list reproducible on refresh, and any list-param change resets it",
+        "Works at 1440 and 375 with no horizontal overflow, both themes, and with JS off",
+        "npm run check and npm run lint pass"
+      ],
+      "priority": 41,
+      "passes": true,
+      "notes": "ThreadRow.svelte got only an optional `highlight` prop and two <Highlight> substitutions. Dates are UTC days. HTML-only bodies are searched as markup."
+    },
+    {
+      "id": "US-M06",
+      "title": "Multi-select and row actions in the thread list",
+      "description": "As the owner, I want to select several threads and act on them at once, and to archive, trash or mark a thread from the list without opening it, like any real mail client.",
+      "acceptanceCriteria": [
+        "Every row has an ASCII [ ] / [x] select box that is a real, labeled checkbox; shift-click selects the range from the last box toggled",
+        "The list header has a select-all box for the rows on this page, with an indeterminate [-] state when some are selected",
+        "When anything is selected a sticky selection toolbar replaces the header: N selected, Archive or Move to Inbox, Trash or Restore (by mailbox), Mark read, Mark unread, Star, Unstar (each offered only when it would change a selected row), Delete forever in Trash behind an in-place confirmation, and Clear",
+        "A batch is one POST narrowed to the threads it changes and one toast with an exact Undo",
+        "On pointer devices, hovering a row (or keyboard focus inside it) shows compact ASCII actions over the date: archive/move to Inbox, trash/restore, mark read/unread; the star stays; on touch screens these never show and the always-visible box reaches the toolbar",
+        "Rows whose newest message the owner sent show To: <recipient> (+N) instead of the owner",
+        "Without JavaScript the boxes post their ids through the toolbar form (shown by CSS :has), row actions are plain POSTs, and Clear is a form reset; every action is an existing thread action that validates the session itself",
+        "A small documented selection API (threadSelection, runThreadOp in src/lib/inbox/selection.svelte.ts) for keyboard shortcuts; npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list passes on dev:local"
+      ],
+      "priority": 42,
+      "passes": true,
+      "notes": "Touches listInboxThreads only to select the preview email's direction and to_emails (two fields). The inbox page gains one import and one <SelectionBar> line; the bar must stay a direct child of the list's <section> because its CSS shows the toolbar by :has() on that section."
+    },
+    {
+      "id": "US-M08",
+      "title": "Live inbox: polling, unread title and favicon, new-mail notices",
+      "description": "As the owner, I want the inbox to stay current without reloading, like a real mail client.",
+      "acceptanceCriteria": [
+        "An authenticated GET /api/mail/pulse validates the session itself and answers from one small query: a change marker, the Inbox unread count, a cursor for new inbound mail and the open thread's visible message count; never cached",
+        "The browser polls it every 30s while the tab is visible, at once on focus or becoming visible, backs off on errors (doubling to 5 min), stops on 401, and does nothing while hidden",
+        "On a change, the inbox list refreshes in place via SvelteKit invalidation when it is at the top and not held; otherwise a sticky 'N new messages [Show]' bar appears at the top of the list (live.holdList() lets a selection or Load more hold it)",
+        "The tab title carries the unread count ('(3) Inbox') and the favicon gets a square ember badge with the count, restored at zero",
+        "New mail while elsewhere in the app shows one toast per poll, 'New mail from Ana Ruiz [Open]', not in the unsearched Inbox list and never over a toast with its own action",
+        "Relative times in the list tick over without a reload",
+        "The thread view shows '1 new message in this conversation [Show]' when a message arrives in the open thread, without refreshing under the reader",
+        "npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list.mts passes on dev:local"
+      ],
+      "priority": 44,
+      "passes": true,
+      "notes": "No schema change. Touches shared files minimally: the (app) shell (mounts LiveMail, unread count prefers live.inboxUnread), inbox/+page.svelte (NewMailBar + a <title>), inbox/[threadId]/+page.svelte (NewInThreadNotice), ThreadRow.svelte (relativeTime gets clock.now)."
+    },
+    {
+      "id": "US-M07",
+      "title": "Gmail-style keyboard shortcuts with a help overlay",
+      "description": "As the owner, I want to triage and read mail from the keyboard, with the shortcuts one keypress away when I forget them.",
+      "acceptanceCriteria": [
+        "One global keydown handler, mounted once in the (app) shell, ignored while typing in an input/textarea/select/contenteditable and when Ctrl/Cmd/Alt is held; bindings live in a documented registry (src/lib/shortcuts/registry.svelte.ts) that features add to",
+        "List: j/k move a visible cursor (ochre > marker, raised row, scrolled into view, focus on the row link); o or Enter opens; x toggles selection (provideListSelection hook for the bulk feature, falls back to a row checkbox); e archive (unarchive in Archive); # trash; s star; Shift+U mark unread; Shift+I mark read",
+        "Thread view: e archive, # trash, s star, r reply, a reply all (reply when there is no one else), f forward, u or Escape back to the list with the cursor on that thread, j/k next/previous thread in the list order",
+        "Global: c compose, / focus search (from another page: go to the list and focus it), g then i/s/t/d/a/x for Inbox/Starred/Sent/Drafts/Archive/Trash, g then c Contacts, ? toggles the help overlay",
+        "Keyed actions use the buttons' own paths: the thread toolbar's forms (requestSubmit), the row's star form, the Reply/Forward links, and on the list postThreadOp + announceThreadOp (the Undo path and toast)",
+        "The help overlay is a focus-trapped modal plate listing every registered shortcut by scope, closed by Escape, ? or the scrim; a [?] shortcuts hint sits at the end of the mailbox band on devices with a fine pointer",
+        "npm run check and npm run lint pass; verified in a browser at 1440x900 and 390x844 in both themes"
+      ],
+      "priority": 43,
+      "passes": true,
+      "notes": "x calls provideListSelection's toggle once the bulk-selection feature provides it (src/lib/shortcuts/list-cursor.ts); until then it clicks a checkbox in the cursor row if there is one. List actions apply to the selection when one is provided and non-empty."
+    },
+    {
+      "id": "US-M09",
+      "title": "Motion and polish: the app feels finished and alive",
+      "description": "As the owner, I want the app to load, scroll and answer the pointer and keyboard like a finished product inside its contour-chart world, without ever making me wait.",
+      "acceptanceCriteria": [
+        "A motion system in tokens (instant/fast/default/slow/enter/focal durations, standard/quart/exit easings, stagger) and reusable primitives: .enter-plate, .enter-row with stagger()/entersAt() from $lib/motion, and the use:reveal action (one shared IntersectionObserver), not ad hoc keyframes per component",
+        "Load: plates land with their hachure shadow settling from two levels higher (field.ts), BigAscii is inked column by column over a pencil draft before its terraces slide, list rows arrive in a stagger capped at 10 steps and 16 rows, and the field fades in on its first frame",
+        "Route changes in the (app) shell are a view transition of <main> only (path or mailbox change); the theme toggle cross-fades; a navigation slower than 150ms shows a survey line",
+        "Scroll: content below the fold rises in once as it scrolls into view; nothing is hidden before a script has seen it off screen",
+        "Hover, focus and press on every control through shared classes (.act bracketed actions whose brackets breathe, .btn-primary ink-fill, .btn, .link-hachure drawn underline, .well) plus nav/tab brackets sliding in, the wordmark wave, row actions sliding in, glyph lifts, the star planted, the check inked, kbd keys lifting; keyboard focus matches hover",
+        "Polish: the inbox header's N unread is the real count for the view; select boxes sit on the sender's line; row-shaped skeleton; contacts/drafts/toast/notices/compose use the same button and action classes; a root error page on the chart; recipient suggestions on the raised band",
+        "prefers-reduced-motion: entrances become a short fade in place, no reveal wait, view transition, ink sweep or lift; hover color changes stay",
+        "Measured on the production build: 60 rAF/s and no long tasks idle, scrolling and hovering at 390x844 under 4x CPU throttle; the only long task on a client navigation is the route render, identical with reduced motion",
+        "npm run check 0 errors; npm run lint clean except the known no-control-regex error; DESIGN.md, .impeccable/design.json and docs/notes/ui.md record the motion system"
+      ],
+      "priority": 44,
+      "passes": true,
+      "notes": "Verified with Playwright screenshots and recorded sequences at 1440x900 and 390x844, both themes, with and without reduced motion, against npm run dev:local and a vite build + preview."
     }
   ]
 }

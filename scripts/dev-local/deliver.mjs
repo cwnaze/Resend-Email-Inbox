@@ -3,7 +3,7 @@
 // Resend (started by `npm run dev:local`) to store it and fire a signed email.received webhook
 // at the app, the same path a real delivery takes.
 //
-//   --from "Ana <ana@example.com>"   --to casey@caseynazelrod.com   --cc a@x.co,b@y.co
+//   --from "Ana <ana@example.com>"   --to owner@example.com   --cc a@x.co,b@y.co
 //   --subject "Hello"   --text "Body"   --html "<p>Body</p>"   --attach ./file.pdf (repeatable)
 //   --in-reply-to "<id@host>"   (thread it onto an existing message)
 

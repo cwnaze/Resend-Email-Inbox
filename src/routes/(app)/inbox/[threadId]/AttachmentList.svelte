@@ -59,7 +59,10 @@
 						unbroken token; `min-w-0` so it can actually shrink inside the flex row
 						rather than forcing horizontal scroll.
 					-->
-					<span class="shrink-0 text-text-muted" aria-hidden="true">=&gt;</span>
+					<span
+						class="shrink-0 text-text-muted transition-[color,transform] duration-fast ease-standard group-hover:translate-x-0.5 group-hover:text-accent group-focus-visible:translate-x-0.5"
+						aria-hidden="true">=&gt;</span
+					>
 					<span
 						class="min-w-0 break-all underline decoration-border underline-offset-4 group-hover:decoration-accent"
 					>

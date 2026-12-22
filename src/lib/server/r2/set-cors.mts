@@ -40,13 +40,20 @@ const client = new S3Client({
 const bucket = process.env.R2_BUCKET_NAME!;
 
 /**
- * Exactly the two origins this app is served from — never `*`.
+ * Exactly the two origins this app is served from — never `*`: local dev, and
+ * APP_ORIGIN, the deployed app's origin (e.g. `https://mail.yourdomain.com`).
+ * Required, because guessing the app's hostname from the mail domain would be
+ * wrong for any deployment that doesn't use `mail.`.
  *
  * A wildcard would let any page on the internet issue the PUT, and while it
  * would still need a presigned URL to succeed, narrowing this costs nothing and
  * removes a whole class of "some other tab did that" question later.
  */
-const ALLOWED_ORIGINS = ['http://localhost:5173', 'https://mail.caseynazelrod.com'];
+const appOrigin = process.env.APP_ORIGIN?.trim().replace(/\/$/, '');
+if (!appOrigin || !/^https:\/\/[^/\s]+$/.test(appOrigin)) {
+	throw new Error('APP_ORIGIN must be the deployed app origin, e.g. https://mail.yourdomain.com');
+}
+const ALLOWED_ORIGINS = ['http://localhost:5173', appOrigin];
 
 async function main() {
 	await client.send(

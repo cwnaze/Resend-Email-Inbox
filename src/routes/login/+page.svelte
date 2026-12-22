@@ -173,14 +173,14 @@
 			>
 		</h1>
 
-		<div use:plate={2} class="flex flex-col gap-4 plate p-5">
+		<div use:plate={2} class="enter-plate flex flex-col gap-4 plate p-5" style="--i: 1">
 			{#if step === 'request'}
 				<div class="flex w-full flex-col items-center gap-3">
 					<button
 						type="button"
 						onclick={handleRequestCode}
 						disabled={isSubmitting}
-						class="w-full border border-accent bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:opacity-60"
+						class="btn-primary w-full px-4 py-2.5 text-sm"
 					>
 						<span aria-hidden="true">[&nbsp;</span>{isSubmitting
 							? 'Sending…'
@@ -217,14 +217,14 @@
 						value={code}
 						oninput={handleCodeInput}
 						bind:this={codeInput}
-						class="w-full border border-border bg-background px-4 py-3 text-center text-xl font-semibold tracking-[0.45em] text-text-primary stretch-wide transition-colors duration-fast ease-standard placeholder:text-border focus:border-accent focus:outline-none"
+						class="well w-full px-4 py-3 text-center text-xl font-semibold tracking-[0.45em] text-text-primary stretch-wide placeholder:text-border focus:outline-none"
 						placeholder="000000"
 					/>
 
 					<button
 						type="submit"
 						disabled={isSubmitting || code.length !== 6}
-						class="w-full border border-accent bg-accent/10 px-4 py-2.5 text-sm font-semibold text-accent transition-colors duration-fast ease-standard hover:bg-accent hover:text-accent-ink disabled:cursor-not-allowed disabled:border-border disabled:bg-transparent disabled:text-text-muted"
+						class="btn-primary w-full px-4 py-2.5 text-sm"
 					>
 						<span aria-hidden="true">[&nbsp;</span>{isSubmitting
 							? 'Verifying…'
@@ -239,11 +239,7 @@
 						{/key}
 					{/if}
 
-					<button
-						type="button"
-						onclick={handleRequestNewCode}
-						class="text-xs text-text-muted transition-colors duration-fast ease-standard hover:text-accent"
-					>
+					<button type="button" onclick={handleRequestNewCode} class="link-hachure text-xs">
 						Request a new code
 					</button>
 				</form>

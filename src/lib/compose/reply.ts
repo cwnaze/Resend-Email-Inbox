@@ -146,6 +146,57 @@ export function replyRecipients(
 }
 
 /**
+ * Reply all's recipients (US-M03): To is who `replyRecipients` would answer, Cc is
+ * everyone else the original was addressed to — its To and Cc together — minus
+ * the owner's own address and minus anyone already in To.
+ *
+ * The same two cases as Reply. An inbound original is answered to its sender, and
+ * every other recipient (the owner's own address among them, removed here) is
+ * copied. An outbound original — the owner's own sent message — is "answered" to
+ * its own To again, so only its Cc is left to copy; its `from` is the owner.
+ *
+ * Lowercased and de-duplicated across both lists, like everything
+ * `parseAddressList` produces, so the pre-filled draft passes the Send gate's
+ * "already in To" check without the owner having to tidy it.
+ */
+export function replyAllRecipients(
+	original: {
+		direction: 'inbound' | 'outbound';
+		fromEmail: string;
+		toEmails: string[];
+		ccEmails: string[] | null;
+	},
+	ownAddress: string
+): { to: string[]; cc: string[] } {
+	const to = replyRecipients(original, ownAddress);
+	const own = ownAddress.trim().toLowerCase();
+	// Any address on the inbox's own domain lands back in this inbox (the domain's MX
+	// is Resend's), so copying one, e.g. the `sales@` the mail was sent to, would only
+	// mail the owner a copy of their own reply. Unknown domain (no own address): no-op.
+	const ownDomain = domainOf(own);
+	const seen = new Set<string>([own, ...to]);
+	const candidates =
+		original.direction === 'outbound'
+			? (original.ccEmails ?? [])
+			: [...original.toEmails, ...(original.ccEmails ?? [])];
+	const cc: string[] = [];
+	for (const candidate of candidates) {
+		const normalized = candidate.trim().toLowerCase();
+		if (normalized === '' || seen.has(normalized)) continue;
+		if (ownDomain !== '' && domainOf(normalized) === ownDomain) continue;
+		seen.add(normalized);
+		cc.push(normalized);
+	}
+	return { to, cc };
+}
+
+/** The part after the last `@`, without a trailing `>`; `''` when there is none. */
+function domainOf(address: string): string {
+	const at = address.lastIndexOf('@');
+	return at === -1 ? '' : address.slice(at + 1).replace(/>$/, '');
+}
+
+/**
  * `Fwd: <subject>`, or the subject unchanged when it already carries a `Fwd:`
  * (or the `Fw:` short form) — US-H04's "not double-prefixed if already present".
  *

@@ -50,5 +50,16 @@ export function toggleTheme(): void {
 	// No explicit choice means night: the redesign makes dark the default whatever the OS prefers
 	// (layout.css), so the first toggle always goes to the daylight chart.
 	const effectiveCurrent = themeState.current ?? 'dark';
-	applyTheme(effectiveCurrent === 'dark' ? 'light' : 'dark');
+	const next = effectiveCurrent === 'dark' ? 'light' : 'dark';
+	// Dusk to daylight is a cross-fade of the whole sheet, field included (a view transition
+	// marked `data-vt="theme"`, styled in layout.css), not a hard flip. Reduced motion, or a
+	// browser without view transitions, flips at once.
+	const root = document.documentElement;
+	if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+		applyTheme(next);
+		return;
+	}
+	root.dataset.vt = 'theme';
+	const transition = document.startViewTransition(() => applyTheme(next));
+	void transition.finished.finally(() => delete root.dataset.vt);
 }

@@ -1,4 +1,4 @@
-// POST /api/contact — public contact-form intake for caseynazelrod.com.
+// POST /api/contact — public contact-form intake for the owner's website.
 //
 // The portfolio site is statically built and has no server of its own, so its
 // form posts here cross-origin. The submission is stored directly as an inbound
@@ -22,6 +22,7 @@ import { corsHeaders } from '$lib/server/contact/cors';
 import { allowSubmission } from '$lib/server/contact/rate-limit';
 import { storeContactSubmission, validateSubmission } from '$lib/server/contact/submission';
 import { sendContactAutoReply } from '$lib/server/email/resend';
+import { getInboxEmail } from '$lib/server/mail-identity';
 
 export const OPTIONS: RequestHandler = async ({ request }) => {
 	return new Response(null, { status: 204, headers: corsHeaders(request.headers.get('origin')) });
@@ -46,6 +47,19 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 	const validated = validateSubmission(body);
 	if (!validated.ok) return json({ error: validated.reason }, { status: 400, headers });
 
+	// Resolved before the rate limit, so a configuration problem neither spends the
+	// submitter's attempts nor surfaces as an opaque 500 without CORS headers.
+	let mailbox: string;
+	try {
+		mailbox = getInboxEmail();
+	} catch (error) {
+		console.error('contact form has no inbox address:', error);
+		return json(
+			{ error: 'The contact form is not available right now — please try again later.' },
+			{ status: 503, headers }
+		);
+	}
+
 	// Keyed on the submitted address *and* the client IP: the address alone lets
 	// one bot rotate it freely, the IP alone lumps everyone behind a shared NAT
 	// together. Either hitting its limit is enough to reject.
@@ -57,7 +71,7 @@ export const POST: RequestHandler = async ({ request, getClientAddress }) => {
 		);
 	}
 
-	const { email, created } = await storeContactSubmission(db, validated.value);
+	const { email, created } = await storeContactSubmission(db, mailbox, validated.value);
 
 	// No submitter address in the log line, matching the inbound webhook: the row
 	// id is enough to find the message, and the platform's logs are not the place

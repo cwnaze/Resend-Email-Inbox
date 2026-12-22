@@ -20,7 +20,10 @@
 </script>
 
 <div class="mx-auto w-full max-w-[560px] px-3 pt-9 pb-16 sm:px-6">
-	<section use:plate={1} class="flex flex-col items-center plate px-4 pt-8 pb-6 text-center">
+	<section
+		use:plate={1}
+		class="enter-plate flex flex-col items-center plate px-4 pt-8 pb-6 text-center"
+	>
 		<div class="w-full max-w-[260px]">
 			<BigAscii text={isMissing ? '404' : 'oops'} tone="accent" />
 		</div>
@@ -37,11 +40,8 @@
 			</div>
 		{/if}
 
-		<a
-			href={resolve('/(app)/inbox')}
-			class="text-xs text-text-primary transition-colors duration-fast ease-standard hover:text-accent"
-		>
-			<span class="text-accent-secondary" aria-hidden="true">&lt;--&nbsp;</span>Back to inbox
+		<a href={resolve('/(app)/inbox')} class="link-hachure text-xs">
+			<span class="arrow" aria-hidden="true">&lt;--&nbsp;</span>Back to inbox
 		</a>
 	</section>
 </div>

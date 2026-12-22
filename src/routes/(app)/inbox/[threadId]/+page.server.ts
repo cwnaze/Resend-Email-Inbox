@@ -32,8 +32,42 @@ import {
 } from '$lib/inbox/format';
 import { prepareEmailHtml } from '$lib/server/inbox/html';
 import { validateSession } from '$lib/server/auth/session';
+import { getOutboundSender } from '$lib/server/email/resend';
+import { replyAllRecipients } from '$lib/compose/reply';
+import { mailboxCounts } from '$lib/server/db/inbox';
+import { threadActions } from '$lib/server/inbox/thread-actions';
+import { MAILBOX_PARAM, mailboxSearch, parseMailbox, type Mailbox } from '$lib/inbox/mailbox';
 
-export const load: PageServerLoad = async ({ params }) => {
+/**
+ * The inbox's own address, for deciding whether Reply all would copy anyone
+ * (US-M03). `''` when INBOX_EMAIL is unset or malformed: the thread must still
+ * render, and the cost is a Reply all link that also lists the owner — compose
+ * refuses the send until the setting is fixed anyway.
+ */
+function ownAddress(): string {
+	try {
+		return getOutboundSender();
+	} catch {
+		return '';
+	}
+}
+
+/**
+ * The list a thread was opened from (US-M01): `?box=` rides on the thread URL
+ * (and on every action URL, which replaces the query) so Back, and every action
+ * that leaves the thread, returns to the mailbox the owner was in.
+ */
+function listHref(mailbox: Mailbox): string {
+	return `${resolve('/(app)/inbox')}${mailboxSearch(mailbox)}`;
+}
+
+function threadHref(threadId: string, mailbox: Mailbox): string {
+	return `${resolve('/(app)/inbox/[threadId]', { threadId })}${mailboxSearch(mailbox)}`;
+}
+
+export const load: PageServerLoad = async ({ params, url }) => {
+	const mailbox = parseMailbox(url.searchParams.get(MAILBOX_PARAM));
+
 	const thread = await getThreadById(db, params.threadId);
 	if (!thread) error(404, 'Thread not found');
 
@@ -68,11 +102,17 @@ export const load: PageServerLoad = async ({ params }) => {
 
 	await markThreadRead(db, params.threadId);
 
+	// Recounted *after* the mark-read commits and returned under the same key as
+	// the layout's: page data overrides layout data, and the layout's count ran
+	// in parallel with this load, so it still includes the thread just opened.
+	const counts = await mailboxCounts(db);
+
 	// The header shows the newest message's own subject, not `threads.subject`:
 	// that column holds the *normalized* grouping key (lowercased, `Re:`-stripped
 	// — see the threading notes), which is a matching key, not a human-readable
 	// title.
 	const newest = messages[messages.length - 1];
+	const own = ownAddress();
 
 	// Body rendering (US-G02): an HTML body is sanitized and has its remote images
 	// blocked here, on the server, and crosses the wire as markup for the
@@ -102,6 +142,11 @@ export const load: PageServerLoad = async ({ params }) => {
 	// which needs the thread id at render time.
 	return {
 		threadId: params.threadId,
+		mailbox,
+		mailboxCounts: counts,
+		isStarred: thread.isStarred,
+		isArchived: thread.archivedAt !== null,
+		isTrashed: thread.trashedAt !== null,
 		subject: newest.subject,
 		messages: messages.map((message) => {
 			const prepared = prepareEmailHtml(message.bodyHtml);
@@ -146,7 +191,10 @@ export const load: PageServerLoad = async ({ params }) => {
 				html: showFrame ? prepared!.html : null,
 				blockedImageCount: showFrame ? prepared!.blockedImageCount : 0,
 				body: showText ? text : '',
-				attachments: attachmentsByEmailId.get(message.id) ?? []
+				attachments: attachmentsByEmailId.get(message.id) ?? [],
+				// Reply all is offered only when it would differ from Reply: when there
+				// is someone besides the sender (and the owner) to copy (US-M03).
+				canReplyAll: replyAllRecipients(message, own).cc.length > 0
 			};
 		})
 	};
@@ -172,7 +220,7 @@ export const actions = {
 	 * and answering it with a login page pretending the delete happened would be
 	 * worse than refusing.
 	 */
-	deleteMessage: async ({ cookies, params, request }) => {
+	deleteMessage: async ({ cookies, params, request, url }) => {
 		const session = await validateSession(db, cookies);
 		if (!session) error(401, 'Not authenticated');
 
@@ -194,7 +242,23 @@ export const actions = {
 		// An emptied thread goes to the list, not back to itself: `load` rejects a
 		// thread with no visible messages, so returning here would bounce the owner
 		// off a 404 boundary for a delete that succeeded.
-		if (result.visibleRemaining === 0) redirect(303, resolve('/(app)/inbox'));
-		redirect(303, resolve('/(app)/inbox/[threadId]', { threadId: params.threadId }));
-	}
+		const mailbox = parseMailbox(url.searchParams.get(MAILBOX_PARAM));
+		if (result.visibleRemaining === 0) redirect(303, listHref(mailbox));
+		redirect(303, threadHref(params.threadId, mailbox));
+	},
+
+	/**
+	 * Thread actions (US-M01), shared with the list via `threadActions` (which
+	 * validates the session in each). Star / unstar / mark read keep the owner on
+	 * the thread; everything else moves the thread out of what they were reading
+	 * — or, for mark unread, says "I'm done with this for now" — so it returns to
+	 * the mailbox the thread was opened from.
+	 */
+	...threadActions((op, { url, params }) => {
+		const mailbox = parseMailbox(url.searchParams.get(MAILBOX_PARAM));
+		if ((op === 'star' || op === 'unstar' || op === 'markRead') && params.threadId) {
+			return threadHref(params.threadId, mailbox);
+		}
+		return listHref(mailbox);
+	})
 } satisfies Actions;

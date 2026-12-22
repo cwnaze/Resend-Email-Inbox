@@ -12,6 +12,7 @@
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import AddContactForm from './AddContactForm.svelte';
 	import ContactRow from './ContactRow.svelte';
+	import { reveal, stagger } from '$lib/motion';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form: ActionData } = $props();
@@ -24,7 +25,7 @@
 </script>
 
 <div class="mx-auto w-full max-w-[860px] px-3 pt-5 pb-16 sm:px-6 sm:pt-9">
-	<section use:plate={1} class="flex min-h-[60vh] flex-col plate">
+	<section use:plate={1} class="enter-plate flex min-h-[60vh] flex-col plate">
 		<header
 			class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b border-border px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
 		>
@@ -62,8 +63,9 @@
 			</div>
 		{:else}
 			<ul class="flex flex-col">
-				{#each data.contacts as contact (contact.id)}
-					<li>
+				{#each data.contacts as contact, i (contact.id)}
+					{@const enter = stagger(i)}
+					<li class:enter-row={enter !== null} style={enter} use:reveal>
 						<!--
 						`editing` and the failure both come from the server: the open row is
 						`?edit=<id>`, and the `fail()` payload is keyed by id so a rejected save

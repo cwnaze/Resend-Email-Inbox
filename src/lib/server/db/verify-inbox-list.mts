@@ -13,7 +13,7 @@
 // enforces the FKs.
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import * as schema from './schema.js';
 import { attachments, emails, threads } from './schema.js';
 import type { Database } from './types.js';
@@ -25,7 +25,31 @@ import {
 } from './emails.js';
 import { getThreadAttachment, listAttachmentsForEmails } from './attachments.js';
 import { attachmentContentDisposition, downloadContentType } from '../inbox/download.js';
-import { inboxSearchLikePattern, listInboxThreads } from './inbox.js';
+import {
+	countInboxThreads,
+	inboxSearchLikePattern,
+	listInboxThreads,
+	mailboxCounts
+} from './inbox.js';
+import {
+	archiveThreads,
+	deleteThreadsForever,
+	markThreadsRead,
+	markThreadsUnread,
+	restoreThreads,
+	setThreadsStarred,
+	trashThreads,
+	unarchiveThreads
+} from './thread-state.js';
+import { touchThreadForNewMessage, touchThreadForSentMessage } from './emails.js';
+import { MAILBOXES, mailboxSearch, parseMailbox } from '../../inbox/mailbox.js';
+import {
+	inverseThreadOp,
+	moveThreadOps,
+	threadActionSearch,
+	threadOpMessage,
+	threadsChangedBy
+} from '../../inbox/thread-ops.js';
 import {
 	absoluteTime,
 	addressListLabel,
@@ -33,11 +57,34 @@ import {
 	bodySnippet,
 	formatFileSize,
 	htmlToPlainText,
+	recipientLabel,
 	relativeTime,
 	senderLabel
 } from '../../inbox/format.js';
 import { inboxFilterSearch, parseInboxFilter } from '../../inbox/filter.js';
-import { inboxSearchSearch, parseInboxQuery } from '../../inbox/search.js';
+import {
+	highlightSegments,
+	inboxSearchSearch,
+	isEmptySearch,
+	matchSnippet,
+	parseInboxQuery,
+	parseInboxSearch,
+	parseSearchDate,
+	searchHighlightTerms
+} from '../../inbox/search.js';
+import {
+	encodeListCursor,
+	loadMoreSearch,
+	parseListCursor,
+	withListParam
+} from '../../inbox/params.js';
+import { mailPulse } from './pulse.js';
+import {
+	parsePulseSince,
+	parsePulseThread,
+	pulseDelay,
+	titleWithUnread
+} from '../../inbox/pulse.js';
 import { BLOCKED_IMAGE_ATTR, buildEmailSrcdoc, restoreBlockedImages } from '../../inbox/srcdoc.js';
 import { prepareEmailHtml } from '../inbox/html.js';
 import { sanitizeEmailHtml } from '../inbound/sanitize.js';
@@ -282,6 +329,146 @@ equal('wraps in wildcards and lowercases', inboxSearchLikePattern('InVoice'), '%
 equal('escapes a literal percent', inboxSearchLikePattern('50%'), '%50\\%%');
 equal('escapes a literal underscore', inboxSearchLikePattern('a_b'), '%a\\_b%');
 equal('escapes the escape character itself', inboxSearchLikePattern('a\\b'), '%a\\\\b%');
+
+// ---------------------------------------------------------------------------
+// Pure: search operators and paging (US-M05)
+// ---------------------------------------------------------------------------
+
+console.log('parseInboxSearch');
+const parsed = (q: string) => parseInboxSearch(q);
+equal('bare words are text terms', parsed('invoice march').text, ['invoice', 'march']);
+equal('a quoted phrase is one term', parsed('"late fee" now').text, ['late fee', 'now']);
+equal('an unterminated quote runs to the end', parsed('"late fee').text, ['late fee']);
+equal('an empty phrase is ignored', parsed('""').text, []);
+equal('from: collects senders', parsed('from:ana from:bo').from, ['ana', 'bo']);
+equal('from: takes a quoted value', parsed('from:"Ana Lee" x').from, ['Ana Lee']);
+equal('…and the rest stays text', parsed('from:"Ana Lee" x').text, ['x']);
+equal('operator keys are case-insensitive', parsed('FROM:ana').from, ['ana']);
+equal('to: collects recipients', parsed('to:billing@').to, ['billing@']);
+equal('subject: collects subject terms', parsed('subject:invoice').subject, ['invoice']);
+equal('subject: with a phrase', parsed('subject:"march invoice"').subject, ['march invoice']);
+equal('has:attachment', parsed('has:attachment').hasAttachment, true);
+equal('has:attachments (plural) too', parsed('has:Attachments').hasAttachment, true);
+equal('is:unread', parsed('is:unread').read, 'unread');
+equal('is:read', parsed('is:read').read, 'read');
+equal('the last is: read state wins', parsed('is:read is:unread').read, 'unread');
+equal('is:starred', parsed('is:starred').starred, true);
+equal('in:trash', parsed('in:trash').mailbox, 'trash');
+equal('in:anywhere', parsed('in:Anywhere').mailbox, 'anywhere');
+equal('before: a valid day', parsed('before:2026-12-01').before, '2026-12-01');
+equal('after: accepts slashes and pads', parsed('after:2026/3/7').after, '2026-03-07');
+equal('an unknown in: is text', parsed('in:spam').text, ['in:spam']);
+equal('…and sets no mailbox', parsed('in:spam').mailbox, null);
+equal('an unknown is: is text', parsed('is:bogus').text, ['is:bogus']);
+equal('an unknown has: is text', parsed('has:pdf').text, ['has:pdf']);
+equal('an impossible date is text', parsed('before:2026-02-30').text, ['before:2026-02-30']);
+equal('a non-date is text', parsed('after:yesterday').text, ['after:yesterday']);
+equal('an unknown key is text', parsed('foo:bar').text, ['foo:bar']);
+equal('a URL is text, not an operator', parsed('https://x.test/a').text, ['https://x.test/a']);
+equal('a bare from: with no value is text', parsed('from:').text, ['from:']);
+equal('a quoted unknown operator is text without quotes', parsed('is:"bogus x"').text, [
+	'is:bogus x'
+]);
+equal('everything at once', parsed('from:ana "late fee" has:attachment in:archive x'), {
+	text: ['late fee', 'x'],
+	from: ['ana'],
+	to: [],
+	subject: [],
+	hasAttachment: true,
+	read: null,
+	starred: false,
+	mailbox: 'archive',
+	before: null,
+	after: null
+});
+equal('an empty query is an empty search', isEmptySearch(parsed('   ')), true);
+equal('an operator alone is not empty', isEmptySearch(parsed('is:starred')), false);
+
+console.log('parseSearchDate');
+equal('normalizes a valid day', parseSearchDate('2024-02-29'), '2024-02-29');
+equal('rejects Feb 29 in a common year', parseSearchDate('2025-02-29'), null);
+equal('rejects month 13', parseSearchDate('2026-13-01'), null);
+equal('rejects other shapes', parseSearchDate('12/01/2026'), null);
+
+console.log('searchHighlightTerms / highlightSegments');
+equal(
+	'subject terms include subject: values, longest first, lowercased, unique',
+	searchHighlightTerms(parsed('Inv subject:invoices inv from:ana'), 'subject'),
+	['invoices', 'inv']
+);
+equal(
+	'snippet terms are only text terms',
+	searchHighlightTerms(parsed('fee subject:invoice'), 'snippet'),
+	['fee']
+);
+equal('no terms, one plain segment', highlightSegments('Hello', []), [
+	{ text: 'Hello', match: false }
+]);
+equal('marks a case-insensitive match', highlightSegments('Re: Invoice #4', ['invoice']), [
+	{ text: 'Re: ', match: false },
+	{ text: 'Invoice', match: true },
+	{ text: ' #4', match: false }
+]);
+equal('marks every occurrence', highlightSegments('a b a', ['a']), [
+	{ text: 'a', match: true },
+	{ text: ' b ', match: false },
+	{ text: 'a', match: true }
+]);
+equal('merges overlapping terms', highlightSegments('invoices', ['invoice', 'voices']), [
+	{ text: 'invoices', match: true }
+]);
+equal(
+	'segments always rebuild the text',
+	highlightSegments('Late FEE, late fee', ['late fee'])
+		.map((seg) => seg.text)
+		.join(''),
+	'Late FEE, late fee'
+);
+equal('an empty term marks nothing', highlightSegments('abc', ['']), [
+	{ text: 'abc', match: false }
+]);
+
+console.log('matchSnippet');
+const longBody = `${'intro words '.repeat(30)}the late fee is due ${'tail '.repeat(40)}`;
+check(
+	'moves the preview to a hit deep in the body',
+	matchSnippet(longBody, ['late fee'], 'fallback').startsWith('…') &&
+		matchSnippet(longBody, ['late fee'], 'fallback').includes('the late fee is due'),
+	matchSnippet(longBody, ['late fee'], 'fallback')
+);
+equal(
+	'keeps the fallback when the hit is near the start',
+	matchSnippet('late fee', ['fee'], 'fb'),
+	'fb'
+);
+equal('keeps the fallback when nothing matches', matchSnippet(longBody, ['zzz'], 'fb'), 'fb');
+
+console.log('list cursor / withListParam');
+const cursor = { lastMessageAt: 1797948154549, id: '0b6f6d2e-6a3e-4f43-9a7b-6f3c5d2a1b00' };
+equal('a cursor round-trips', parseListCursor(encodeListCursor(cursor)), cursor);
+equal('a malformed cursor is no cursor', parseListCursor('abc'), null);
+equal('a missing cursor is no cursor', parseListCursor(null), null);
+equal('an injected cursor is no cursor', parseListCursor("1.x' or 1=1"), null);
+equal(
+	'load more keeps the list params',
+	loadMoreSearch(new URLSearchParams('box=archive&q=x'), cursor),
+	`?box=archive&q=x&through=${encodeURIComponent(encodeListCursor(cursor))}`
+);
+equal(
+	'changing the search drops the cursor',
+	inboxSearchSearch(new URLSearchParams('q=x&through=1.a'), 'y'),
+	'?q=y'
+);
+equal(
+	'changing the filter drops the cursor',
+	inboxFilterSearch(new URLSearchParams('through=1.a'), 'unread'),
+	'?filter=unread'
+);
+equal(
+	'setting the cursor itself keeps the others',
+	withListParam(new URLSearchParams('filter=read'), 'through', '2.b'),
+	'?filter=read&through=2.b'
+);
 
 // ---------------------------------------------------------------------------
 // Pure: prepareEmailHtml + the srcdoc builder (US-G02)
@@ -649,6 +836,78 @@ equal(
 equal('rejects an empty type', downloadContentType(''), 'application/octet-stream');
 
 // ---------------------------------------------------------------------------
+// Pure: mailboxes and thread ops (US-M01)
+// ---------------------------------------------------------------------------
+
+console.log('mailbox / thread-ops');
+equal('parses a known mailbox', parseMailbox('trash'), 'trash');
+equal('falls back to the Inbox for junk', parseMailbox('spam'), 'inbox');
+equal('the Inbox link drops ?box=', mailboxSearch('inbox'), '');
+equal('another mailbox sets only ?box=', mailboxSearch('starred'), '?box=starred');
+equal('nav order', [...MAILBOXES], ['inbox', 'starred', 'sent', 'archive', 'trash']);
+equal('archive undoes to unarchive', inverseThreadOp('archive'), 'unarchive');
+equal('trash undoes to restore', inverseThreadOp('trash'), 'restore');
+equal('delete forever has no undo', inverseThreadOp('deleteForever'), null);
+equal('one-thread message', threadOpMessage('archive', 1), 'Archived.');
+equal('many-thread message', threadOpMessage('trash', 3), '3 threads moved to Trash.');
+equal(
+	'action URL carries the list params',
+	threadActionSearch('star', new URLSearchParams('box=starred&q=x')),
+	'?/star&box=starred&q=x'
+);
+equal(
+	'action URL drops a stale action key',
+	threadActionSearch('trash', new URLSearchParams('/star=&box=archive')),
+	'?/trash&box=archive'
+);
+
+// US-M06: multi-select helpers.
+const picked = [
+	{ id: 'a', isRead: true, isStarred: true },
+	{ id: 'b', isRead: false, isStarred: false },
+	{ id: 'c', isRead: true, isStarred: false }
+];
+equal('star sends only the unstarred', threadsChangedBy('star', picked), ['b', 'c']);
+equal('unstar sends only the starred', threadsChangedBy('unstar', picked), ['a']);
+equal('mark read sends only the unread', threadsChangedBy('markRead', picked), ['b']);
+equal('mark unread sends only the read', threadsChangedBy('markUnread', picked), ['a', 'c']);
+equal('archive sends every id', threadsChangedBy('archive', picked), ['a', 'b', 'c']);
+equal('inbox moves', moveThreadOps('inbox'), { archive: 'archive', trash: 'trash' });
+equal('archive moves', moveThreadOps('archive'), { archive: 'unarchive', trash: 'trash' });
+// An `in:` search mixes mailboxes under ?box=inbox: the threads' own state wins.
+const trashedRow = { isArchived: false, isTrashed: true };
+const archivedRow = { isArchived: true, isTrashed: false };
+const inboxRow = { isArchived: false, isTrashed: false };
+equal('a trashed row in an inbox search restores', moveThreadOps('inbox', [trashedRow]), {
+	archive: null,
+	trash: 'restore'
+});
+equal('an archived row in an inbox search moves to Inbox', moveThreadOps('inbox', [archivedRow]), {
+	archive: 'unarchive',
+	trash: 'trash'
+});
+equal('a mixed selection gets the ordinary pair', moveThreadOps('trash', [trashedRow, inboxRow]), {
+	archive: 'archive',
+	trash: 'trash'
+});
+equal(
+	'narrowing: trashing a mixed selection sends only the untrashed',
+	threadsChangedBy('trash', [
+		{ id: 'a', isRead: true, isStarred: false, ...trashedRow },
+		{ id: 'b', isRead: true, isStarred: false, ...inboxRow }
+	]),
+	['b']
+);
+equal('trash moves', moveThreadOps('trash'), { archive: null, trash: 'restore' });
+equal('recipient, one', recipientLabel(['a@example.com']), 'a@example.com');
+equal(
+	'recipient, more',
+	recipientLabel([' a@example.com', '', 'b@example.com', 'c@example.com']),
+	'a@example.com +2'
+);
+equal('recipient, none', recipientLabel([]), '');
+
+// ---------------------------------------------------------------------------
 // listInboxThreads against the live DB
 // ---------------------------------------------------------------------------
 
@@ -807,6 +1066,10 @@ try {
 		'newer@example.com'
 	);
 
+	// US-M06: a row says which way its preview email went, and to whom.
+	equal('carries the preview direction', newerRow.direction, 'inbound');
+	check('carries the preview recipients', Array.isArray(newerRow.toEmails), newerRow.toEmails);
+
 	const limited = await listInboxThreads(db, { limit: 1 });
 	check('honors the limit', limited.length === 1, limited.length);
 
@@ -867,6 +1130,144 @@ try {
 	equal('a whitespace-only query is not a search', await found('   '), [
 		`${stamp} newer`,
 		`${stamp} multi`,
+		`${stamp} older`
+	]);
+
+	// -------------------------------------------------------------------------
+	// Search operators, body search, count and keyset paging (US-M05)
+	// -------------------------------------------------------------------------
+
+	console.log('listInboxThreads — operators (US-M05)');
+
+	equal('a bare word matches the body text', await found('second body'), [`${stamp} multi`]);
+	equal('a quoted phrase must appear together', await found('"newer body"'), []);
+	equal('…as markup, where the words are split by a tag', await found('<strong>body'), [
+		`${stamp} newer`
+	]);
+	equal('…but not the body of a soft-deleted email', await found('third body'), []);
+	equal('a bare word matches a Cc address', await found('cc-two@example.com'), [`${stamp} multi`]);
+	equal('from: matches only the sender', await found(`from:second ${stamp}`), [`${stamp} multi`]);
+	equal('from: does not match a recipient', await found(`from:cc-two ${stamp}`), []);
+	equal('to: matches a To address', await found(`to:other@example.com ${stamp}`), [
+		`${stamp} multi`
+	]);
+	equal('to: matches a Cc address', await found(`to:cc-one ${stamp}`), [`${stamp} multi`]);
+	equal('subject: matches a message subject', await found(`subject:"second in thread"`), [
+		`${stamp} multi`
+	]);
+	equal('subject: does not search the body', await found(`subject:"second body"`), []);
+	equal(
+		'two phrases may match two messages of one thread',
+		await found('"first body" "second body"'),
+		[`${stamp} multi`]
+	);
+	equal('…but every term must match somewhere', await found('"first body" "nowhere at all"'), []);
+	equal('is:unread narrows like the filter', await found(`${stamp} is:unread`), [
+		`${stamp} newer`,
+		`${stamp} multi`
+	]);
+	equal('is:read', await found(`${stamp} is:read`), [`${stamp} older`]);
+	equal(
+		'is:read contradicting the Unread tab finds nothing',
+		await found(`${stamp} is:read`, 'unread'),
+		[]
+	);
+	equal('after: on a day keeps that day', await found(`${stamp} after:2020-01-01`), [
+		`${stamp} newer`,
+		`${stamp} multi`,
+		`${stamp} older`
+	]);
+	equal('after: the next day drops them all', await found(`${stamp} after:2020-01-02`), []);
+	equal('before: the seeded day drops them all', await found(`${stamp} before:2020-01-01`), []);
+	equal('before: the next day keeps them', (await found(`${stamp} before:2020-01-02`)).length, 3);
+	equal('an operator typo is text, so it finds nothing', await found(`${stamp} is:unred`), []);
+	equal('the count agrees with the list', await countInboxThreads(db, { query: stamp }), 3);
+	equal(
+		'the count excludes a thread with no visible email',
+		await countInboxThreads(db, { query: `${stamp} deleted-only` }),
+		0
+	);
+
+	console.log('listInboxThreads — keyset paging (US-M05)');
+	const all3 = await listInboxThreads(db, { query: stamp, limit: 10 });
+	const page1 = await listInboxThreads(db, { query: stamp, limit: 2 });
+	const lastOf = (row: (typeof page1)[number]) => ({
+		lastMessageAt: row.lastMessageAt.getTime(),
+		id: row.threadId
+	});
+	const page2 = await listInboxThreads(db, {
+		query: stamp,
+		limit: 2,
+		olderThan: lastOf(page1[1])
+	});
+	equal(
+		'two pages join up with no gap or repeat',
+		[...page1, ...page2].map((row) => row.threadId),
+		all3.map((row) => row.threadId)
+	);
+	equal(
+		'through: returns every row down to and including the cursor',
+		(await listInboxThreads(db, { query: stamp, through: lastOf(page1[1]), limit: 10 })).map(
+			(row) => row.threadId
+		),
+		page1.map((row) => row.threadId)
+	);
+
+	// Three threads with the identical last_message_at: the id tie-breaker must
+	// page through them one at a time without skipping or repeating any.
+	const tied = await db
+		.insert(threads)
+		.values([0, 1, 2].map((n) => ({ subject: `${stamp} tied ${n}`, lastMessageAt: at(40) })))
+		.returning();
+	threadIds.push(...tied.map((row) => row.id));
+	const tiedEmails = await db
+		.insert(emails)
+		.values(
+			tied.map((row, n) => ({
+				threadId: row.id,
+				messageId: `<${stamp}-tied-${n}@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'tied@example.com',
+				toEmails: ['owner@example.com'],
+				subject: `Tied ${n}`,
+				bodyText: 'tied body',
+				receivedAt: at(40)
+			}))
+		)
+		.returning();
+	emailIds.push(...tiedEmails.map((row) => row.id));
+	const tiedAll = await listInboxThreads(db, { query: `${stamp} tied`, limit: 10 });
+	const walked: string[] = [];
+	let cursorRow: (typeof tiedAll)[number] | undefined;
+	for (let step = 0; step < 5; step++) {
+		const next = await listInboxThreads(db, {
+			query: `${stamp} tied`,
+			limit: 1,
+			olderThan: cursorRow ? lastOf(cursorRow) : undefined
+		});
+		if (next.length === 0) break;
+		walked.push(next[0].threadId);
+		cursorRow = next[0];
+	}
+	equal(
+		'paging one at a time walks tied timestamps in id order',
+		walked,
+		tiedAll.map((r) => r.threadId)
+	);
+	equal('…and visits each tied thread once', new Set(walked).size, 3);
+
+	const [hasFile] = await db
+		.insert(attachments)
+		.values({
+			emailId: seededEmails[0].id,
+			filename: 'march.pdf',
+			contentType: 'application/pdf',
+			sizeBytes: 10,
+			r2ObjectKey: `${stamp}/search-attachment`
+		})
+		.returning();
+	attachmentIds.push(hasFile.id);
+	equal('has:attachment finds the thread with a file', await found(`${stamp} has:attachment`), [
 		`${stamp} older`
 	]);
 
@@ -1196,6 +1597,302 @@ try {
 	check(
 		'the thread row itself is not destroyed',
 		(await getThreadById(db, older.id)) !== undefined
+	);
+
+	// -------------------------------------------------------------------------
+	// Mailboxes and thread state (US-M01)
+	// -------------------------------------------------------------------------
+	console.log('mailboxes — live DB');
+
+	const [mbIn, mbSent, mbGone] = await db
+		.insert(threads)
+		.values([
+			{ subject: `${stamp} mb-in`, lastMessageAt: at(30), isRead: false },
+			{ subject: `${stamp} mb-sent`, lastMessageAt: at(31), isRead: true },
+			{ subject: `${stamp} mb-gone`, lastMessageAt: at(32), isRead: true }
+		])
+		.returning();
+	threadIds.push(mbIn.id, mbSent.id, mbGone.id);
+	const mbEmails = await db
+		.insert(emails)
+		.values([
+			{
+				threadId: mbIn.id,
+				messageId: `<${stamp}-mb-in-1@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'mailbox@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'Mailbox inbound',
+				bodyText: 'one',
+				isRead: true,
+				receivedAt: at(29)
+			},
+			{
+				threadId: mbIn.id,
+				messageId: `<${stamp}-mb-in-2@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'mailbox@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'Mailbox inbound 2',
+				bodyText: 'two',
+				isRead: false,
+				receivedAt: at(30)
+			},
+			{
+				threadId: mbSent.id,
+				messageId: `<${stamp}-mb-sent@invalid>`,
+				direction: 'outbound' as const,
+				fromEmail: 'owner@example.com',
+				toEmails: ['someone@example.com'],
+				subject: 'Mailbox outbound',
+				bodyText: 'sent',
+				isRead: true,
+				receivedAt: at(31)
+			},
+			{
+				threadId: mbGone.id,
+				messageId: `<${stamp}-mb-gone@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'purge@example.com',
+				toEmails: ['owner@example.com'],
+				subject: 'To be purged',
+				bodyText: 'bye',
+				isRead: true,
+				receivedAt: at(32)
+			}
+		])
+		.returning();
+	emailIds.push(...mbEmails.map((row) => row.id));
+	const goneEmail = mbEmails[3];
+	const [goneAttachment] = await db
+		.insert(attachments)
+		.values({
+			emailId: goneEmail.id,
+			filename: 'a.txt',
+			contentType: 'text/plain',
+			sizeBytes: 1,
+			r2ObjectKey: `${stamp}/purge-key`
+		})
+		.returning();
+	attachmentIds.push(goneAttachment.id);
+
+	const ids = (rows: { threadId: string }[]) =>
+		rows.map((row) => row.threadId).filter((id) => [mbIn.id, mbSent.id, mbGone.id].includes(id));
+	const inBox = async (mailbox: (typeof MAILBOXES)[number], extra = {}) =>
+		ids(await listInboxThreads(db, { limit: 500, mailbox, ...extra }));
+
+	equal('new threads are in the Inbox', (await inBox('inbox')).length, 3);
+	equal('only the outbound thread is in Sent', await inBox('sent'), [mbSent.id]);
+	equal('nothing starred yet', await inBox('starred'), []);
+	const unreadBefore = (await mailboxCounts(db)).inboxUnread;
+
+	equal(
+		'star reports the rows it touched',
+		await setThreadsStarred(db, [mbIn.id, 'nope'], true),
+		1
+	);
+	equal('a starred thread is in Starred', await inBox('starred'), [mbIn.id]);
+	check(
+		'the list row carries isStarred',
+		(await listInboxThreads(db, { limit: 500 })).find((r) => r.threadId === mbIn.id)?.isStarred ===
+			true
+	);
+
+	await archiveThreads(db, [mbIn.id]);
+	check('archive leaves the Inbox', !(await inBox('inbox')).includes(mbIn.id));
+	equal('…and lands in Archive', await inBox('archive'), [mbIn.id]);
+	equal('…and stays Starred', await inBox('starred'), [mbIn.id]);
+	equal(
+		'the Inbox unread count drops with it',
+		(await mailboxCounts(db)).inboxUnread,
+		unreadBefore - 1
+	);
+	equal(
+		'search still works inside a mailbox',
+		await inBox('archive', { query: 'mailbox@example' }),
+		[mbIn.id]
+	);
+	equal(
+		'the read filter still works inside a mailbox',
+		await inBox('archive', { filter: 'read' }),
+		[]
+	);
+
+	await touchThreadForNewMessage(db, mbIn.id, at(30));
+	check(
+		'new mail brings an archived thread back to the Inbox',
+		(await inBox('inbox')).includes(mbIn.id)
+	);
+	await archiveThreads(db, [mbIn.id]);
+	await unarchiveThreads(db, [mbIn.id]);
+	check('unarchive returns it to the Inbox', (await inBox('inbox')).includes(mbIn.id));
+
+	await archiveThreads(db, [mbIn.id]);
+	await trashThreads(db, [mbIn.id, mbSent.id]);
+	equal(
+		'Trash holds the trashed threads',
+		(await inBox('trash')).sort(),
+		[mbIn.id, mbSent.id].sort()
+	);
+	equal('a trashed thread leaves Archive', await inBox('archive'), []);
+	equal('…and Starred', await inBox('starred'), []);
+	equal('…and Sent', await inBox('sent'), []);
+	await restoreThreads(db, [mbIn.id]);
+	equal('restore returns an archived thread to the Archive', await inBox('archive'), [mbIn.id]);
+
+	await touchThreadForNewMessage(db, mbSent.id, at(31));
+	check(
+		'new mail brings a trashed thread back to the Inbox',
+		(await inBox('inbox')).includes(mbSent.id)
+	);
+	await trashThreads(db, [mbSent.id]);
+	await touchThreadForSentMessage(db, mbSent.id, at(31));
+	equal('a sent message takes its thread out of Trash', await inBox('trash'), []);
+
+	await markThreadsRead(db, [mbIn.id]);
+	equal('mark read clears the thread flag', (await getThreadById(db, mbIn.id))?.isRead, true);
+	equal('mark unread reports the thread', await markThreadsUnread(db, [mbIn.id]), 1);
+	equal('mark unread sets the thread flag', (await getThreadById(db, mbIn.id))?.isRead, false);
+	const mbInEmails = await listThreadEmails(db, mbIn.id);
+	equal(
+		'…by marking only the newest visible email unread',
+		mbInEmails.map((row) => row.isRead),
+		[true, false]
+	);
+
+	equal(
+		'delete forever refuses a thread that is not in Trash',
+		(await deleteThreadsForever(db, [mbGone.id])).deletedThreadIds,
+		[]
+	);
+	check('…and it still exists', (await getThreadById(db, mbGone.id)) !== undefined);
+	await trashThreads(db, [mbGone.id]);
+	const purged = await deleteThreadsForever(db, [mbGone.id]);
+	equal('delete forever removes a trashed thread', purged.deletedThreadIds, [mbGone.id]);
+	equal('…and hands back its R2 keys', purged.orphanedObjectKeys, [`${stamp}/purge-key`]);
+	check('the thread row is gone', (await getThreadById(db, mbGone.id)) === undefined);
+	equal(
+		'its emails are gone',
+		(await db.select().from(emails).where(eq(emails.threadId, mbGone.id))).length,
+		0
+	);
+	equal(
+		'its attachment rows are gone',
+		(await db.select().from(attachments).where(eq(attachments.id, goneAttachment.id))).length,
+		0
+	);
+	await trashThreads(db, [mbSent.id]);
+	const emptied = await deleteThreadsForever(db, 'all-trash');
+	check('empty trash removes everything in Trash', emptied.deletedThreadIds.includes(mbSent.id));
+	check('…and nothing that is not', (await getThreadById(db, mbIn.id)) !== undefined);
+
+	// The live inbox's pulse (US-M08).
+	const pulse = await mailPulse(db, { threadId: mbIn.id });
+	equal(
+		'pulse: the unread count agrees with mailboxCounts',
+		pulse.inboxUnread,
+		(await mailboxCounts(db)).inboxUnread
+	);
+	equal('pulse: a first poll (no since) reports nothing new', pulse.newCount, 0);
+	equal(
+		'pulse: the open thread counts its visible messages',
+		pulse.thread?.visible,
+		(await listThreadEmails(db, mbIn.id)).length
+	);
+	equal(
+		'pulse: nothing is newer than the cursor',
+		(await mailPulse(db, { since: pulse.cursor })).newCount,
+		0
+	);
+	const visibleInbound = (
+		await db.select({ id: emails.id }).from(emails).where(eq(emails.direction, 'inbound'))
+	).length;
+	check(
+		'pulse: since=0 counts visible inbound mail',
+		(await mailPulse(db, { since: 0 })).newCount <= visibleInbound
+	);
+	equal(
+		'pulse: same state, same marker',
+		(await mailPulse(db, { threadId: mbIn.id })).marker,
+		pulse.marker
+	);
+	// New activity on a thread (it also un-archives and marks it unread).
+	await touchThreadForNewMessage(db, mbIn.id, new Date(Date.now() + 60_000));
+	check(
+		'pulse: the marker moves with new thread activity',
+		(await mailPulse(db, { threadId: mbIn.id })).marker !== pulse.marker
+	);
+	// The cursor survives Delete forever (review of US-M08): the newest inbound email is
+	// purged, then mail arrives. With a rowid cursor SQLite reused the purged row's rowid and
+	// the arrival compared equal to the old cursor.
+	{
+		const base = Date.now() + 120_000;
+		const mk = async (id: string, at: number, trashed: boolean) => {
+			await db.insert(threads).values({
+				id,
+				subject: `pulse-cursor ${id}`,
+				lastMessageAt: new Date(at),
+				trashedAt: trashed ? new Date(at) : null
+			});
+			threadIds.push(id);
+			await db.insert(emails).values({
+				id: `${id}-e`,
+				threadId: id,
+				messageId: `<${id}@pulse.example>`,
+				direction: 'inbound',
+				fromEmail: 'pulse@example.org',
+				toEmails: ['owner@example.com'],
+				subject: 'pulse',
+				receivedAt: new Date(at),
+				createdAt: new Date(at)
+			});
+		};
+		const doomed = `pulse-doomed-${crypto.randomUUID()}`;
+		await mk(doomed, base, true);
+		const before = (await mailPulse(db)).cursor;
+		await deleteThreadsForever(db, [doomed]);
+		const next = `pulse-next-${crypto.randomUUID()}`;
+		await mk(next, base + 1, false);
+		equal(
+			'pulse: mail arriving after the newest email was deleted forever still counts as new',
+			(await mailPulse(db, { since: before })).newCount,
+			1
+		);
+		// A fractional created_at (the SQL default can store one) still yields a cursor
+		// the endpoint accepts, and that email isn't new again after it.
+		await db.run(sql`update ${emails} set created_at = ${base + 1.6} where thread_id = ${next}`);
+		const frac = (await mailPulse(db)).cursor;
+		equal(
+			'pulse: a fractional created_at gives a whole-ms cursor',
+			parsePulseSince(String(frac)),
+			frac
+		);
+		equal(
+			'pulse: …and that email is not new after it',
+			(await mailPulse(db, { since: frac })).newCount,
+			0
+		);
+		await db.delete(emails).where(eq(emails.threadId, next));
+	}
+	equal(
+		'pulse helpers: since parses digits only',
+		[parsePulseSince('12'), parsePulseSince('-1'), parsePulseSince('x')],
+		[12, null, null]
+	);
+	equal('pulse helpers: thread ids are bounded', parsePulseThread('a'.repeat(65)), null);
+	equal(
+		'pulse helpers: backoff doubles and caps',
+		[pulseDelay(0), pulseDelay(1), pulseDelay(9)],
+		[30_000, 60_000, 300_000]
+	);
+	equal(
+		'pulse helpers: the title count is replaced, and dropped at zero',
+		[
+			titleWithUnread('(3) Inbox', 4),
+			titleWithUnread('(3) Inbox', 0),
+			titleWithUnread('Inbox', 1000)
+		],
+		['(4) Inbox', 'Inbox', '(999+) Inbox']
 	);
 } finally {
 	if (attachmentIds.length > 0) {

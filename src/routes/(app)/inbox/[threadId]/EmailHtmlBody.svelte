@@ -169,11 +169,7 @@
 				{blockedImageCount}
 				{blockedImageCount === 1 ? 'remote image' : 'remote images'} blocked
 			</p>
-			<button
-				type="button"
-				class="border border-border px-2 py-1 text-xs text-accent transition-colors duration-fast ease-standard hover:border-accent"
-				onclick={() => (showImages = true)}
-			>
+			<button type="button" class="btn px-2 py-1 text-accent" onclick={() => (showImages = true)}>
 				Load images
 			</button>
 		</div>
