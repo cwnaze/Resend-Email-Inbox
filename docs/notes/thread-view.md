@@ -88,3 +88,7 @@
 - The page is parameterized by `?box=` (the mailbox it was opened from). The load returns it as `mailbox` for the Back link (`<-- Starred`), and every action URL carries it, because a form action URL replaces the query. `deleteMessage` now also returns to the origin mailbox when it empties the thread.
 - **The load returns `mailboxCounts` itself, after `markThreadRead`.** The `(app)` layout load computes the same key but runs in parallel with this load, so its count still includes the thread being opened; page data overrides layout data, so the shell shows the fresh number. Any future load that changes read or mailbox state must do the same.
 - Opening a thread in any mailbox still marks it read (Trash included).
+
+### Keyboard shortcuts (US-M07)
+
+- `e`/`#`/`s` submit the toolbar's own forms, found by `role="toolbar"` + `aria-label="Thread actions"` and an `action` starting `?/<op>`; `r`/`a`/`f` click the newest message's `?replyTo=` / `?replyAll=` / `?forwardOf=` link. Renaming any of those breaks the keys silently: update `src/lib/shortcuts/bindings.ts` with it (`docs/notes/ui.md`).

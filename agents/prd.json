@@ -610,6 +610,23 @@
       "priority": 40,
       "passes": true,
       "notes": "SentToast.svelte lives in src/routes/(app)/compose/ on purpose: a shared toast component is being built concurrently in src/lib/components/ and should absorb it. The Drafts nav link was placed after Contacts pending the merge with the Inbox/Starred/Sent/Archive/Trash nav work."
+    },
+    {
+      "id": "US-M07",
+      "title": "Gmail-style keyboard shortcuts with a help overlay",
+      "description": "As the owner, I want to triage and read mail from the keyboard, with the shortcuts one keypress away when I forget them.",
+      "acceptanceCriteria": [
+        "One global keydown handler, mounted once in the (app) shell, ignored while typing in an input/textarea/select/contenteditable and when Ctrl/Cmd/Alt is held; bindings live in a documented registry (src/lib/shortcuts/registry.svelte.ts) that features add to",
+        "List: j/k move a visible cursor (ochre > marker, raised row, scrolled into view, focus on the row link); o or Enter opens; x toggles selection (provideListSelection hook for the bulk feature, falls back to a row checkbox); e archive (unarchive in Archive); # trash; s star; Shift+U mark unread; Shift+I mark read",
+        "Thread view: e archive, # trash, s star, r reply, a reply all (reply when there is no one else), f forward, u or Escape back to the list with the cursor on that thread, j/k next/previous thread in the list order",
+        "Global: c compose, / focus search (from another page: go to the list and focus it), g then i/s/t/d/a/x for Inbox/Starred/Sent/Drafts/Archive/Trash, g then c Contacts, ? toggles the help overlay",
+        "Keyed actions use the buttons' own paths: the thread toolbar's forms (requestSubmit), the row's star form, the Reply/Forward links, and on the list postThreadOp + announceThreadOp (the Undo path and toast)",
+        "The help overlay is a focus-trapped modal plate listing every registered shortcut by scope, closed by Escape, ? or the scrim; a [?] shortcuts hint sits at the end of the mailbox band on devices with a fine pointer",
+        "npm run check and npm run lint pass; verified in a browser at 1440x900 and 390x844 in both themes"
+      ],
+      "priority": 41,
+      "passes": true,
+      "notes": "x calls provideListSelection's toggle once the bulk-selection feature provides it (src/lib/shortcuts/list-cursor.ts); until then it clicks a checkbox in the cursor row if there is one. List actions apply to the selection when one is provided and non-empty."
     }
   ]
 }

@@ -32,6 +32,9 @@
 	} from '$lib/inbox/mailbox';
 	// Compose's one-shot notice after a send or discard (US-M03), shown through the shared toast.
 	import SentToast from './compose/SentToast.svelte';
+	// Keyboard shortcuts (US-M07): the one keydown handler and the `?` overlay, plus the band's hint.
+	import Shortcuts from '$lib/shortcuts/Shortcuts.svelte';
+	import ShortcutsHint from '$lib/shortcuts/ShortcutsHint.svelte';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
@@ -164,6 +167,7 @@
 				</a>
 			{/if}
 		{/each}
+		<ShortcutsHint />
 	</nav>
 
 	<main data-scroll-root class="min-w-0 flex-1 overflow-y-auto">
@@ -171,6 +175,7 @@
 	</main>
 
 	<Toaster />
+	<Shortcuts />
 </div>
 
 <SentToast flash={data.composeFlash} />
