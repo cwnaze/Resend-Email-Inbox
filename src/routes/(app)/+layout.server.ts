@@ -2,12 +2,13 @@ import { redirect } from '@sveltejs/kit';
 import type { LayoutServerLoad } from './$types';
 import { SESSION_COOKIE_NAME, clearSessionCookie, validateSession } from '$lib/server/auth/session';
 import { db } from '$lib/server/db';
+import { mailboxCounts } from '$lib/server/db/inbox';
 
 // Single choke point protecting every route under the (app) group (US-A03,
 // real validation as of US-B05): hash the cookie token, look it up in
 // `sessions`, reject if missing/unknown/expired. New protected pages added
 // under (app)/ inherit this — never add a second parallel check.
-export const load: LayoutServerLoad = async ({ cookies }) => {
+export const load: LayoutServerLoad = async ({ cookies, url }) => {
 	const session = await validateSession(db, cookies);
 
 	if (!session) {
@@ -21,4 +22,12 @@ export const load: LayoutServerLoad = async ({ cookies }) => {
 		}
 		redirect(302, '/login');
 	}
+
+	// The shell's mailbox counts (US-M01). Reading `url` makes this load re-run
+	// on every navigation, so the Inbox count follows archive/read changes made
+	// elsewhere. It runs in *parallel* with the page load, so a page that changes
+	// read state in its own load (the thread view's mark-read) returns a fresh
+	// `mailboxCounts` itself, which overrides this one (page data wins).
+	void url.href;
+	return { mailboxCounts: await mailboxCounts(db) };
 };

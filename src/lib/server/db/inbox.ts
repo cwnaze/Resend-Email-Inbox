@@ -2,12 +2,13 @@
 //
 // Db-handle-first like `emails.ts` / `attachments.ts`, so this module never
 // pulls in `$env/dynamic/private` and a standalone `tsx` script can drive it.
-import { and, desc, eq, or, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, isNotNull, isNull, or, sql, type SQL } from 'drizzle-orm';
 import { emails, threads } from './schema';
 import type { Database } from './types';
 // Relative, not `$lib/...`: this module is also loaded by the standalone
 // `tsx` verification script, which has no Vite alias resolution.
 import type { InboxFilter } from '../../inbox/filter';
+import type { Mailbox } from '../../inbox/mailbox';
 import { parseInboxQuery } from '../../inbox/search';
 
 export type InboxThreadRow = {
@@ -16,6 +17,7 @@ export type InboxThreadRow = {
 	threadSubject: string;
 	lastMessageAt: Date;
 	isRead: boolean;
+	isStarred: boolean;
 	latestEmailId: string;
 	/** The latest email's own subject, i.e. the sender's original wording. */
 	subject: string;
@@ -77,6 +79,70 @@ function inboxSearchCondition(query: string): SQL {
 }
 
 /**
+ * What each mailbox contains (US-M01), as a predicate on `threads` — the single
+ * definition, used by the list and by `mailboxCounts`.
+ *
+ * - **Inbox**: neither archived nor trashed. Outbound-only threads (a fresh
+ *   compose) are included, as the list always has been; the mailbox is a
+ *   thread state, not a direction.
+ * - **Starred**: starred and not trashed (archived ones included).
+ * - **Sent**: has at least one *visible* outbound email, not trashed. Visible,
+ *   so a soft-deleted sent message can't keep a thread in Sent with nothing on
+ *   screen to explain it — the same rule as the search's sender `exists`.
+ * - **Archive**: archived and not trashed.
+ * - **Trash**: trashed, whatever else is true of it.
+ *
+ * Trash wins everywhere: a trashed thread appears only in Trash.
+ */
+export function mailboxCondition(mailbox: Mailbox): SQL {
+	switch (mailbox) {
+		case 'starred':
+			return and(eq(threads.isStarred, true), isNull(threads.trashedAt))!;
+		case 'sent':
+			return and(
+				isNull(threads.trashedAt),
+				sql`exists (
+					select 1 from ${emails} oe
+					where oe.thread_id = ${threads.id}
+						and oe.direction = 'outbound'
+						and oe.is_deleted = 0
+				)`
+			)!;
+		case 'archive':
+			return and(isNotNull(threads.archivedAt), isNull(threads.trashedAt))!;
+		case 'trash':
+			return isNotNull(threads.trashedAt);
+		default:
+			return and(isNull(threads.archivedAt), isNull(threads.trashedAt))!;
+	}
+}
+
+/**
+ * Counts for the shell's mailbox nav, in one query. Only the Inbox's unread
+ * count today; an object so a later Drafts count is a field, not a new call.
+ *
+ * "Unread" uses the list's own definitions — `threads.is_read` and the
+ * visible-email rule — so the nav and the list can't disagree: a thread whose
+ * every email is soft-deleted is not counted, because the list doesn't show it.
+ */
+export async function mailboxCounts(db: Database): Promise<{ inboxUnread: number }> {
+	const [row] = await db
+		.select({ inboxUnread: sql<number>`count(*)` })
+		.from(threads)
+		.where(
+			and(
+				mailboxCondition('inbox'),
+				eq(threads.isRead, false),
+				sql`exists (
+					select 1 from ${emails} ve
+					where ve.thread_id = ${threads.id} and ve.is_deleted = 0
+				)`
+			)
+		);
+	return { inboxUnread: row?.inboxUnread ?? 0 };
+}
+
+/**
  * Threads for the inbox list, newest activity first, one row per thread.
  *
  * Deliberately **one** query (FR-1): the preview columns come from a correlated
@@ -99,12 +165,17 @@ function inboxSearchCondition(query: string): SQL {
  * combines with `filter` rather than replacing it (FR-3). It is run through
  * `parseInboxQuery` here as well as in the load, so a caller that forgets can't
  * hand this a whitespace-only string and get a `%%`-matches-everything search.
+ *
+ * `mailbox` (US-M01) picks the mailbox (`mailboxCondition`), default Inbox, so
+ * an archived or trashed thread leaves the default list. Filter and search
+ * combine with it in the same `where`, still one query.
  */
 export async function listInboxThreads(
 	db: Database,
-	options: { limit?: number; filter?: InboxFilter; query?: string } = {}
+	options: { limit?: number; mailbox?: Mailbox; filter?: InboxFilter; query?: string } = {}
 ): Promise<InboxThreadRow[]> {
 	const limit = options.limit ?? INBOX_PAGE_SIZE;
+	const mailbox = options.mailbox ?? 'inbox';
 	const filter = options.filter ?? 'all';
 	const query = parseInboxQuery(options.query);
 
@@ -124,6 +195,7 @@ export async function listInboxThreads(
 			threadSubject: threads.subject,
 			lastMessageAt: threads.lastMessageAt,
 			isRead: threads.isRead,
+			isStarred: threads.isStarred,
 			latestEmailId: emails.id,
 			subject: emails.subject,
 			fromEmail: emails.fromEmail,
@@ -140,6 +212,7 @@ export async function listInboxThreads(
 		.innerJoin(emails, eq(emails.id, latestVisibleEmailId))
 		.where(
 			and(
+				mailboxCondition(mailbox),
 				filter === 'all' ? undefined : eq(threads.isRead, filter === 'read'),
 				query === '' ? undefined : inboxSearchCondition(query)
 			)

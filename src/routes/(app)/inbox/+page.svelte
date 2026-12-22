@@ -17,14 +17,23 @@
 	 * with US-G04's mark-read-on-view criterion rather than here.
 	 *
 	 * Read/unread styling (US-F02), the read filter (US-F03) and search
-	 * (US-F04) all layer onto this list rather than replacing it.
+	 * (US-F04) all layer onto this list rather than replacing it. So do the
+	 * mailboxes (US-M01): one page, `?box=` picks which, and the heading, counts,
+	 * empty state and (in Trash) the Empty trash control follow it.
 	 */
+	import { page } from '$app/state';
 	import EmptyState from '$lib/components/EmptyState.svelte';
 	import BigAscii from '$lib/ascii/BigAscii.svelte';
 	import { plate } from '$lib/ascii/plate';
 	import ThreadRow from './ThreadRow.svelte';
 	import FilterTabs from './FilterTabs.svelte';
 	import SearchBox from './SearchBox.svelte';
+	import ConfirmAction from './ConfirmAction.svelte';
+	import { mailboxEmptyCopy, mailboxHeadingSplit, mailboxLabel } from '$lib/inbox/mailbox';
+	import { threadActionSearch } from '$lib/inbox/thread-ops';
+	import { toast } from '$lib/components/toast.svelte';
+	import { invalidateAll } from '$app/navigation';
+	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -34,24 +43,42 @@
 	// misleading advice when the mail exists and is simply narrowed out. A search
 	// with no hits takes precedence over the filter copy: the query is what the
 	// owner just typed, so it's the likelier thing to adjust.
-	function emptyStateCopy(query: string, filter: PageData['filter']) {
+	function emptyStateCopy(query: string, filter: PageData['filter'], mailbox: PageData['mailbox']) {
+		const where = mailboxLabel(mailbox);
 		if (query !== '') {
 			return {
 				message: 'No matching threads',
-				subCopy: `Nothing matches “${query}” in a subject or sender.`
+				subCopy: `Nothing in ${where} matches “${query}” in a subject or sender.`
 			};
 		}
 		if (filter === 'unread') {
-			return { message: 'Nothing unread', subCopy: 'Every thread has been read.' };
+			return { message: 'Nothing unread', subCopy: `Every thread in ${where} has been read.` };
 		}
 		if (filter === 'read') {
 			return { message: 'Nothing read yet', subCopy: 'Threads you open will show up here.' };
 		}
-		return { message: 'Nothing here yet', subCopy: 'New mail will show up here.' };
+		return mailboxEmptyCopy(mailbox);
 	}
 
-	const emptyCopy = $derived(emptyStateCopy(data.query, data.filter));
+	const emptyCopy = $derived(emptyStateCopy(data.query, data.filter, data.mailbox));
 	const unread = $derived(data.threads.filter((t) => !t.isRead).length);
+	const label = $derived(mailboxLabel(data.mailbox));
+
+	// Empty trash (US-M01), behind `ConfirmAction`. Enhanced, it stays on Trash,
+	// refreshes and says so. There is no Undo: this is the one list action that
+	// destroys mail, which is why it asks first instead.
+	const submitEmptyTrash =
+		(close: () => void): SubmitFunction =>
+		() =>
+		async ({ result }) => {
+			close();
+			if (result.type === 'redirect') {
+				await invalidateAll();
+				toast.show('Trash emptied. Those threads are gone for good.');
+			} else {
+				toast.show('Couldn’t empty the trash. Try again.', { tone: 'danger' });
+			}
+		};
 </script>
 
 <!--
@@ -65,8 +92,11 @@
 			class="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pt-5 pb-4 sm:px-6 sm:pt-6"
 		>
 			<h1 class="w-full max-w-[540px]">
-				<span class="sr-only">Inbox</span>
-				<BigAscii text="inbox" />
+				<span class="sr-only">{label}</span>
+				<!-- Keyed so a mailbox switch replays the terrace slide, as a new page would. -->
+				{#key data.mailbox}
+					<BigAscii text={data.mailbox} split={mailboxHeadingSplit(data.mailbox)} />
+				{/key}
 			</h1>
 			<p class="flex gap-3 text-xs text-text-muted">
 				<span>{data.threads.length} {data.threads.length === 1 ? 'thread' : 'threads'}</span>
@@ -79,8 +109,22 @@
 		</header>
 
 		<div class="border-y border-border bg-sunken/60">
-			<SearchBox query={data.query} filter={data.filter} />
-			<FilterTabs current={data.filter} />
+			<SearchBox query={data.query} filter={data.filter} mailbox={data.mailbox} />
+			<div class="flex flex-wrap items-center justify-between gap-x-3">
+				<FilterTabs current={data.filter} />
+				{#if data.mailbox === 'trash' && data.threads.length > 0}
+					<!-- `ml-auto`: right-aligned even when it wraps under the tabs on a phone, so the
+					     right-anchored question slip opens inside the screen. -->
+					<div class="ml-auto px-2 pb-2 sm:px-4">
+						<ConfirmAction
+							label="Empty trash"
+							question="Delete every thread in Trash forever, with its messages and attachments? This can’t be undone."
+							action={threadActionSearch('emptyTrash', page.url.searchParams)}
+							submit={submitEmptyTrash}
+						/>
+					</div>
+				{/if}
+			</div>
 		</div>
 
 		{#if data.threads.length === 0}
@@ -91,7 +135,7 @@
 			<ul class="flex flex-col">
 				{#each data.threads as thread (thread.id)}
 					<li>
-						<ThreadRow {thread} />
+						<ThreadRow {thread} mailbox={data.mailbox} />
 					</li>
 				{/each}
 			</ul>

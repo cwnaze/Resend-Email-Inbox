@@ -573,6 +573,24 @@
       "priority": 38,
       "passes": true,
       "notes": "Production needs INBOX_EMAIL set in Vercel before this merges, or login-code sending fails (the send throws INBOX_EMAIL is not set)."
+    },
+    {
+      "id": "US-M01",
+      "title": "Mailboxes (Inbox, Starred, Sent, Archive, Trash) and thread actions with an Undo toast",
+      "description": "As the owner, I want the standard mailboxes and thread actions of any real mail client (star, archive, trash, restore, mark unread, delete forever, empty trash), with an Undo toast for the reversible ones, so I can triage mail instead of only reading it.",
+      "acceptanceCriteria": [
+        "threads gains is_starred, archived_at, trashed_at (additive); Inbox = not archived and not trashed, Starred = starred and not trashed, Sent = has a visible outbound email and not trashed, Archive = archived and not trashed, Trash = trashed",
+        "New inbound mail un-archives and un-trashes its thread; a sent message un-trashes its thread (archive unchanged)",
+        "The shell has a mailbox band with the Inbox unread count; the list URL carries ?box=, listInboxThreads takes a mailbox and stays one query, and filter and search work in every mailbox",
+        "Each mailbox has its own BigAscii heading and empty state",
+        "The thread page offers star/unstar, archive/move to Inbox, trash/restore, mark unread (returns to the list) and, in Trash only, delete forever behind a confirmation that removes the emails, attachment rows and their R2 objects; Trash offers Empty trash behind a confirmation",
+        "A reusable toast (src/lib/components/toast.svelte.ts + Toaster.svelte) shows Archived / Moved to Trash / Starred etc. with Undo, from the thread page and the list's star toggle",
+        "Every action is a form action that validates the session itself, works without JavaScript (303 back to the same view) and takes a list of thread ids",
+        "npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list.mts and verify-schema.mts pass on dev:local"
+      ],
+      "priority": 39,
+      "passes": true,
+      "notes": "Production needs `npm run db:push` for the three new threads columns and the threads_trashed_at_idx index before this deploys."
     }
   ]
 }

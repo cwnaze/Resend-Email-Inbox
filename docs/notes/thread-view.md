@@ -81,3 +81,10 @@
 
 - `ThreadMessage.svelte`'s footer holds **Reply** (a GET `<a>`) beside **Delete** (a POST form). Reply changes nothing, so it must stay safe to prefetch, bookmark and middle-click; it carries only `?replyTo=<message id>` and `docs/notes/compose.md` owns what happens next. Both controls carry an `aria-label` naming their message — a thread renders one of each per message.
 - Its href is built in the `<script>` as a value typed `ResolvedPathname`, not inline. `resolve()` has no query-string form, and `svelte/no-navigation-without-resolve` accepts either a bare `resolve(...)` call **or** an already-`ResolvedPathname`-typed value — that second form is the rule's own escape hatch for a resolved path that then needs a query appended. The path still goes through `resolve`; only the query is concatenated, and the id is percent-encoded.
+
+### Thread toolbar and mailbox state (US-M01)
+
+- The header plate carries a `role="toolbar"` row: **Archive** (or **Move to Inbox** when archived), **Trash**, **Mark unread**, and the **Star** toggle (`aria-pressed`, the `|>` flag). A trashed thread shows only **Restore** and **Delete forever** (behind `ConfirmAction`). The meta line says "· archived" / "· in Trash".
+- The page is parameterized by `?box=` (the mailbox it was opened from). The load returns it as `mailbox` for the Back link (`<-- Starred`), and every action URL carries it, because a form action URL replaces the query. `deleteMessage` now also returns to the origin mailbox when it empties the thread.
+- **The load returns `mailboxCounts` itself, after `markThreadRead`.** The `(app)` layout load computes the same key but runs in parallel with this load, so its count still includes the thread being opened; page data overrides layout data, so the shell shows the fresh number. Any future load that changes read or mailbox state must do the same.
+- Opening a thread in any mailbox still marks it read (Trash included).

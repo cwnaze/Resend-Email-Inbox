@@ -12,20 +12,42 @@
 	 * inherit them. Compose (US-H01) and Contacts (US-I01) stay here because every route should
 	 * offer them from the same place. The logout button is the first `form` and first
 	 * `button[type=submit]` in the document, so page-level checks scope their selectors.
+	 *
+	 * US-M01 moved mail navigation into a second, thinner band: the mailboxes (Inbox, Starred,
+	 * Sent, Archive, Trash), data-driven from `MAILBOXES`, with the Inbox's unread count from the
+	 * layout load. The top band's `Inbox` link left with it; Contacts stays up top. The mailbox
+	 * band is on every `(app)` route (jump to Trash from Contacts) and brackets a mailbox only
+	 * while you are in mail. It also mounts the app's one `Toaster`.
 	 */
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ThemeToggle from '$lib/components/ThemeToggle.svelte';
+	import Toaster from '$lib/components/Toaster.svelte';
+	import {
+		MAILBOXES,
+		MAILBOX_PARAM,
+		mailboxLabel,
+		mailboxSearch,
+		parseMailbox
+	} from '$lib/inbox/mailbox';
 
-	let { children } = $props();
+	let { children, data } = $props();
 
 	const section = $derived(
 		page.url.pathname.startsWith('/contacts')
 			? 'contacts'
 			: page.url.pathname.startsWith('/compose')
 				? 'compose'
-				: 'inbox'
+				: 'mail'
 	);
+
+	// The thread page carries `?box=` too, so a thread keeps its mailbox bracketed.
+	const currentMailbox = $derived(
+		section === 'mail' ? parseMailbox(page.url.searchParams.get(MAILBOX_PARAM)) : null
+	);
+
+	// Page data overrides layout data, so the thread view's post-mark-read recount wins here.
+	const inboxUnread = $derived((page.data.mailboxCounts ?? data.mailboxCounts)?.inboxUnread ?? 0);
 </script>
 
 <div class="flex h-dvh min-w-0 flex-col text-text-primary">
@@ -46,13 +68,6 @@
 		</a>
 
 		<nav aria-label="Sections" class="flex items-center">
-			<a
-				href={resolve('/inbox')}
-				aria-current={section === 'inbox' ? 'page' : undefined}
-				class="nav-link"
-			>
-				Inbox
-			</a>
 			<a
 				href={resolve('/(app)/contacts')}
 				aria-current={section === 'contacts' ? 'page' : undefined}
@@ -85,9 +100,34 @@
 		</form>
 	</header>
 
+	<!--
+		The mailboxes. Real links (the mailbox is URL state, like the filter), bracketed like the
+		section nav. Scrolls sideways inside itself if a future mailbox ever outgrows a phone, so
+		the page never does.
+	-->
+	<nav
+		aria-label="Mailboxes"
+		class="flex h-10 shrink-0 [scrollbar-width:none] items-center overflow-x-auto border-b border-border/70 bg-sunken/60 px-2 backdrop-blur-[2px] sm:px-4"
+	>
+		{#each MAILBOXES as mailbox (mailbox)}
+			<a
+				href="{resolve('/(app)/inbox')}{mailboxSearch(mailbox)}"
+				aria-current={mailbox === currentMailbox ? 'page' : undefined}
+				class="nav-link shrink-0"
+			>
+				{mailboxLabel(mailbox)}{#if mailbox === 'inbox' && inboxUnread > 0}<span
+						class="ml-1.5 font-semibold text-accent"
+						>{inboxUnread}<span class="sr-only"> unread</span></span
+					>{/if}
+			</a>
+		{/each}
+	</nav>
+
 	<main data-scroll-root class="min-w-0 flex-1 overflow-y-auto">
 		{@render children()}
 	</main>
+
+	<Toaster />
 </div>
 
 <style>

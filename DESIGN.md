@@ -195,7 +195,7 @@ A hypsometric ramp of deep blue chart-water rising to slate plates, with pale ch
 
 ### Hierarchy
 
-- **Display** (700 face over 300 terraces, fluid: the smaller of a per-use max, 22px by default and 44px for the login greeting, and the size that fits the container; never below 9px; line-height 0.92): big ASCII lettering for page headings (INBOX, COMPOSE / REPLY / FORWARD, CONTACTS), the login greeting HELLO and the thread 404.
+- **Display** (700 face over 300 terraces, fluid: the smaller of a per-use max, 22px by default and 44px for the login greeting, and the size that fits the container; never below 9px; line-height 0.92): big ASCII lettering for page headings (INBOX / STARRED / SENT / ARCHIVE / TRASH, COMPOSE / REPLY / FORWARD, CONTACTS), the login greeting HELLO and the thread 404.
 - **Headline** (600, 15px, 1.375, wide): the subject at the head of a conversation. Wide and balanced, because subjects are dynamic and must stay legible type, never lettering.
 - **Title** (600, 13px): sender names, empty-state messages, the wordmark (bold, wide), primary buttons.
 - **Body** (400, 13px, 1.3rem line): the base of the app. Plain-text mail bodies use the same size at a relaxed 1.625 line, capped at 68ch.
@@ -271,11 +271,24 @@ Bracketed and outlined, never filled at rest.
 ### Navigation
 
 - **Top band:** sunken at 85% with a 2px backdrop blur and a neatline beneath; 56px tall. Links are 12px survey gray, hover chart-text; the current section is chart-text inside ochre `[ ]` brackets with `aria-current="page"`. Filter tabs (All / Unread / Read) use the same bracket treatment in 600 weight.
+- **Mailbox band:** a thinner (40px) sunken band under the top band, 60% with the same blur, listing Inbox, Starred, Sent, Archive, Trash with the nav-link bracket treatment; the Inbox's unread count sits beside its word in ember 600.
 - **Theme toggle:** `[night]` / `[day]` from `md` up, `[)]` / `[*]` below, survey gray to chart-text on hover.
 
 ### Thread Row
 
 A hairline-divided row, not a card: sender and time, then subject, then a condensed muted snippet. Unread rows carry an ember `*` in the gutter (with an `sr-only` "Unread.") and full-weight chart-text; read rows step down to survey gray with a neatline `.` marker. Hover and focus lift the row to raised-band.
+
+### Toast
+
+One at a time, bottom-left (full-width with 12px gutters on a phone): a raised-band slip with a neatline, lifted with `use:plate={2}`. An ochre `>` prompt, the message in 13px chart-text (coral for failures), a bracketed ember `[Undo]`, and a muted `x`. The countdown is a 1px ochre line draining along the bottom edge, paused on hover or focus and not drawn under reduced motion. It enters with a 10px rise over 200ms.
+
+### Star Flag
+
+Starred is a `|>` survey flag planted on the chart, never `*` (which means unread): ochre when starred, a neatline ghost when not, brightening to survey gray on row hover.
+
+### Destructive Confirmation
+
+Delete forever and Empty trash open their question in place (a disclosure, never a modal) on a raised slip under the control, with `[Cancel]` and a coral-outlined `[Delete forever]` that fills on hover.
 
 ### Big ASCII Lettering
 

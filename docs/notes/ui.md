@@ -35,6 +35,7 @@ The 2026-12 redesign replaced "Dusk Terminal" with **dusk // inbox as a contour 
 ## App shell
 
 - `src/routes/(app)/+layout.svelte`: a sunken, slightly translucent top band (the `/\/\ inbox` mark, which is the glyph alone under `sm` so the bar fits 375px; the **Inbox / Contacts** nav, where the current section gets ochre `[ ]` brackets and `aria-current="page"`; **`[ Compose ]`**, the shell's primary action: ember text and neatline over a 10% ember wash that fills on hover, the same treatment as `[ Send ]` and the login buttons; the theme toggle, `[night]`/`[day]` from md up and a compact `[)]`/`[*]` on a phone; and Log out) over `<main data-scroll-root>`, the scroll container the field reads for parallax. The band and main are transparent over the field; pages put their content on plates.
+- **Mailbox band (US-M01):** under the top band, a thinner sunken band (`nav[aria-label=Mailboxes]`, 40px) lists `MAILBOXES` with the same `.nav-link` bracket treatment and the Inbox unread count in ember (`mailboxCounts` from the layout load, overridden by the thread page's post-mark-read recount). It is on every `(app)` route and brackets a mailbox only in the mail section. The top band's `Inbox` link moved into it; Contacts stays up top. It scrolls sideways inside itself if a mailbox is ever added that outgrows 375px, so the page never does (five fit today with room to spare).
 - Pages center a plate at `max-w-[860px]` with `px-3 sm:px-6` gutters. A conversation renders **each message as its own plate**, separated by a gap, so the thread reads as stacked terraces with shadows between.
 - US-J02's placeholder search and thread-list column both left the shell (US-F04, US-F01): they belong to the inbox subtree, and `/contacts` must not inherit them. Compose (US-H01) and Contacts (US-I01) stay because every route offers them from the same place.
 - **An `sr-only` (absolutely positioned) element needs a positioned ancestor inside `<main>`.** Without one it escapes the scroll container and stretches the document past the viewport (compose's hidden file input made the page 107px taller than the screen on a phone). `AttachmentField`'s wrapper is `relative` for this.
@@ -47,3 +48,24 @@ The 2026-12 redesign replaced "Dusk Terminal" with **dusk // inbox as a contour 
 - `EmptyState` takes `message` (required) + optional `subCopy`, and draws a small decorative ASCII contour island above them; `Skeleton` takes `rows` (default 3) and renders that many pulsing `bg-raised` rows; `ErrorMessage` takes `message` (required) + optional `onRetry` and renders in `text-danger`, showing a Retry button only when `onRetry` is passed. All three are demoed on `/dev/tokens` under "Shared states" — extend that section (don't build a parallel demo page) when adding more shared components.
 - Accessibility contract for these three: `Skeleton`'s pulse uses `motion-safe:animate-pulse` so it stops under `prefers-reduced-motion` (use `motion-safe:` for any future indefinite animation, not bare `animate-*`). `Skeleton` carries `role="status" aria-label="Loading"` itself, but **the consumer** is responsible for putting `aria-busy="true"` on the container whose content the skeleton is standing in for, and dropping it when real content arrives — do that in every consuming story (US-F01, US-G01, US-H01, US-I01) rather than inventing a per-caller convention. In `ErrorMessage`, `role="alert"` sits on the inner message `<span>`, not the flex wrapper, so the Retry button isn't read out as part of the alert announcement — keep live-region roles on the text node when a control sits beside it.
 - When demoing/QAing a `bg-surface`-toned component (like `Skeleton`), wrap it in a `bg-background` container, not another `bg-surface` — same-tone nesting makes it visually disappear. Real usage in an actual list won't have this problem since the page background provides the contrast.
+
+## Toast (US-M01)
+
+- `src/lib/components/toast.svelte.ts` is the state, `Toaster.svelte` the view, mounted **once** in `(app)/+layout.svelte`. The whole API:
+
+  ```ts
+  import { toast } from '$lib/components/toast.svelte';
+  toast.show('Archived.', { action: { label: 'Undo', run: () => undo() } });
+  toast.show('Couldn’t archive. Try again.', { tone: 'danger' });
+  toast.show('Saved.', { duration: 3000 }); // default 7000ms
+  toast.dismiss(); // or dismiss(id) to close only if that toast is still up
+  ```
+
+  **One toast at a time**: `show` replaces whatever is up (a status line, not a stack). The action button shows busy while `run` settles, then closes the toast, so `run` shows its own follow-up toast ("Undone.") if it has news. For thread ops, use `announceThreadOp(op, ids)` from `lib/inbox/thread-action-client.ts` rather than building the Undo by hand.
+
+- Look: a slip one band above the plates (`bg-raised`, neatline, `use:plate={2}`), bottom-left from `sm`, full-width with 12px gutters on a phone; an ochre `>` prompt, the message, `[Undo]` in ember, `x` to dismiss. The countdown is a 1px ochre line draining along the bottom edge (not drawn under reduced motion). Hover or focus inside pauses the timer and the line.
+- Accessibility: the message is announced from an always-mounted `role="status"` region (a live region must exist before its text changes); the buttons sit outside it, the visible text is `aria-hidden` to avoid a double read. Focus is never moved to the toast.
+
+## ConfirmAction (US-M01)
+
+- `src/routes/(app)/inbox/ConfirmAction.svelte`: a destructive action behind an in-place question, used by Empty trash and Delete forever. A `<details>` disclosure, not a modal: works with JS off, Escape or Cancel closes it and refocuses the control. The question sits on a raised slip anchored to the control's right edge (`align="left"` for a control at the start of a row), `min(22rem, 100vw - 2rem)` wide, so place the control where that slip fits at 375px (the list's sits `ml-auto`). The confirm button is the coral outline that fills on hover. It posts `confirm=yes`, which the server requires.

@@ -19,8 +19,10 @@
 	import { page } from '$app/state';
 	import { MAX_INBOX_QUERY_LENGTH, INBOX_SEARCH_PARAM, inboxSearchSearch } from '$lib/inbox/search';
 	import { DEFAULT_INBOX_FILTER, INBOX_FILTER_PARAM, type InboxFilter } from '$lib/inbox/filter';
+	import { DEFAULT_MAILBOX, MAILBOX_PARAM, mailboxLabel, type Mailbox } from '$lib/inbox/mailbox';
 
-	let { query, filter }: { query: string; filter: InboxFilter } = $props();
+	let { query, filter, mailbox }: { query: string; filter: InboxFilter; mailbox: Mailbox } =
+		$props();
 
 	// A GET submit replaces the entire query string with this form's fields, so
 	// the active filter has to ride along as a hidden input or searching would
@@ -42,8 +44,14 @@
 	{#if filterValue !== null}
 		<input type="hidden" name={INBOX_FILTER_PARAM} value={filterValue} />
 	{/if}
+	<!-- Same reason as the filter: a search searches the mailbox you are in (US-M01). -->
+	{#if mailbox !== DEFAULT_MAILBOX}
+		<input type="hidden" name={MAILBOX_PARAM} value={mailbox} />
+	{/if}
 
-	<label class="sr-only" for="inbox-search">Search by subject or sender</label>
+	<label class="sr-only" for="inbox-search"
+		>Search {mailboxLabel(mailbox)} by subject or sender</label
+	>
 	<div
 		class="flex min-w-0 flex-1 items-center border border-border bg-background transition-colors duration-fast ease-standard focus-within:border-accent"
 	>

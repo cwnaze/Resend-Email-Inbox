@@ -42,9 +42,20 @@ export const threads = sqliteTable(
 		isRead: integer('is_read', { mode: 'boolean' }).notNull().default(false),
 		createdAt: integer('created_at', { mode: 'timestamp_ms' })
 			.notNull()
-			.default(sql`(unixepoch('subsec') * 1000)`)
+			.default(sql`(unixepoch('subsec') * 1000)`),
+		// Mailbox state (US-M01). Thread-level, like `is_read`: the mailboxes
+		// (`lib/inbox/mailbox.ts`) are views over these three columns, never a
+		// copy of the thread. Both timestamps are null when the thread is not in
+		// that state; `trashed_at` does not clear `archived_at`, so restoring a
+		// thread from Trash puts it back exactly where it was.
+		isStarred: integer('is_starred', { mode: 'boolean' }).notNull().default(false),
+		archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+		trashedAt: integer('trashed_at', { mode: 'timestamp_ms' })
 	},
-	(table) => [index('threads_last_message_at_idx').on(table.lastMessageAt)]
+	(table) => [
+		index('threads_last_message_at_idx').on(table.lastMessageAt),
+		index('threads_trashed_at_idx').on(table.trashedAt)
+	]
 );
 
 export const emails = sqliteTable(
