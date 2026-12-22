@@ -36,10 +36,13 @@ export const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
  */
 const SESSION_REFRESH_THRESHOLD_MS = SESSION_TTL_MS / 2;
 
+// `secure` is left to SvelteKit's default rather than forced on: it is `true` everywhere except
+// plain `http://localhost`. Forcing it broke local login in Safari, which (unlike Chrome) drops a
+// Secure cookie set over http://localhost: the code verified and the session was created, but the
+// browser discarded the cookie, so the owner landed back on /login and a retry read "already used".
 const COOKIE_OPTIONS = {
 	path: '/',
 	httpOnly: true,
-	secure: true,
 	sameSite: 'lax'
 } as const;
 
