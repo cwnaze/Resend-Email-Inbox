@@ -5,6 +5,7 @@
 // What the app calls (src/lib/server/email/resend.ts):
 //   POST /emails                                      → recorded in .dev/resend/outbox.jsonl, never sent;
 //                                                       a login code is printed to the terminal
+//   GET  /emails/receiving                            → the delivered messages, newest first (no bodies)
 //   GET  /emails/receiving/:id                        → a message delivered with /_deliver
 //   GET  /emails/receiving/:id/attachments/:attId     → its metadata, with a download_url back here
 // Dev-only endpoints (not Resend's):
@@ -212,6 +213,28 @@ export function createFakeResend({ dir, appUrl, webhookSecret, log = console.log
 							`[fake-resend] "sent" "${body.subject}" from ${body.from} to ${entry.to.join(', ')} (recorded in .dev/resend/outbox.jsonl, not sent)`
 						);
 					return json(res, 200, { id });
+				}
+				if (p[0] === 'emails' && p[1] === 'receiving' && p.length === 2 && req.method === 'GET') {
+					// The list, newest first and without bodies, as Resend's list endpoint returns it.
+					const all = fs.existsSync(inbound)
+						? fs
+								.readdirSync(inbound)
+								.filter((f) => f.endsWith('.json'))
+								.map((f) => readReceived(f.slice(0, -5)))
+								.filter(Boolean)
+						: [];
+					all.sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)));
+					return json(res, 200, {
+						object: 'list',
+						has_more: false,
+						data: all.map((rec) => {
+							const meta = { ...rec };
+							delete meta.html;
+							delete meta.text;
+							delete meta.headers;
+							return meta;
+						})
+					});
 				}
 				if (p[0] === 'emails' && p[1] === 'receiving' && req.method === 'GET') {
 					const rec = p[2] && readReceived(p[2]);

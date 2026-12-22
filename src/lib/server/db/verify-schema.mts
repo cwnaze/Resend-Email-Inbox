@@ -6,7 +6,8 @@
 //   3. Foreign keys (emails.thread_id, attachments.email_id) are enforced
 //   4. Unique constraints (emails.message_id) are enforced
 //
-// Run via: node --env-file=.env node_modules/.bin/tsx src/lib/server/db/verify-schema.mts
+// Run via: npm run dev:run -- npx tsx src/lib/server/db/verify-schema.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // Standalone rather than importing src/lib/server/db/index.ts because
 // `$env/dynamic/private` only resolves inside a Vite/SvelteKit runtime — see

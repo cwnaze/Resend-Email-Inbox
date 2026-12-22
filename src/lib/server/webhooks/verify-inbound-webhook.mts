@@ -8,8 +8,9 @@
 // (not `$env/dynamic/private`, which only resolves inside Vite/SvelteKit), so
 // run it as:
 //
-//   node --env-file=.env node_modules/.bin/tsx \
+//   npm run dev:run -- npx tsx \
 //     src/lib/server/webhooks/verify-inbound-webhook.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // with a dev server already listening on BASE_URL (override via WEBHOOK_BASE_URL).
 import { Webhook } from 'svix';
@@ -144,12 +145,22 @@ if (!apiKey || !tursoUrl || !tursoToken) {
 		// very first ingest below is answered as a duplicate and every assertion
 		// about the *newly stored* row silently describes whatever an older run
 		// wrote — which is how a stale, pre-US-E04 thread row survived here.
-		// Emails first, then their now-empty threads: `emails.thread_id` is a real
+		// Attachments, then emails, then their now-empty threads: `emails.thread_id` is a real
 		// FK and this connection enforces it.
 		const { rows: staleThreads } = await turso.execute({
 			sql: 'select thread_id from emails where message_id = ?',
 			args: [received.message_id]
 		});
+		// Attachments before their email (`attachments.email_id` is an FK), but only on the local
+		// database (`npm run dev:run`, US-K01), where every row is test data. Against production the
+		// newest received email is a real one: there the FK failing is what keeps this cleanup from
+		// deleting a real message with attachments, so it is left to fail.
+		if (tursoUrl?.startsWith('file:')) {
+			await turso.execute({
+				sql: 'delete from attachments where email_id in (select id from emails where message_id = ?)',
+				args: [received.message_id]
+			});
+		}
 		await turso.execute({
 			sql: 'delete from emails where message_id = ?',
 			args: [received.message_id]

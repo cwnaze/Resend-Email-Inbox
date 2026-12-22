@@ -58,8 +58,16 @@ These apply everywhere, so they stay in the index:
 
 ## Workflow
 
-- This repo follows the Ralph per-story branch + PR workflow described in `agents/ralph.md`, driven by `agents/prd.json`. One story per branch/PR; the agent opens the PR, runs `/code-review` on it, fixes findings and re-reviews until a pass is clean, then squash-merges to `main` itself.
-- **One story per session.** After a merge, the next story starts in a fresh session (`/clear`), so each story is implemented by an agent whose context is `main` + the docs rather than the accumulated transcript of earlier stories. That's what makes `agents/ralph.md`, `agents/progress.txt` and this file the actual handoff — anything a later story needs to know has to be written down in one of them before the merge, not left in conversation.
+Written for Claude Opus 5.5, which keeps one session going across a whole backlog, so there is no per-story restart, fixed iteration script or handoff log. What stays is what protects quality and production.
+
+- **Backlog:** `agents/prd.json` (each story has an id, a `priority` where 1 runs first, acceptance criteria and `passes`). Work through as many stories as asked, in priority order, in one session. Use judgment: do related stories together, and skip ahead past one that is blocked.
+- **Branches and PRs:** branch from the latest `main`. One PR per coherent change: a story, or a few closely related stories that are easier to review together. Conventional Commits: `<type>(<story-id>): <summary>`, with `type` picked from feat, fix, chore, style or docs by what the change is.
+- **Verify against `npm run dev:local`, never the live inbox** (US-K01): fake R2 and Resend, local database, mail via `npm run dev:deliver`, login codes printed in its terminal, sent mail in `.dev/resend/outbox.jsonl`. UI changes get a real browser check, including empty, error and narrow-screen states. Scripts (`verify-*.mts`, the seeder) run through `npm run dev:run -- npx tsx <script>`, never with `--env-file=.env`, which is the production database. The exceptions are `r2/verify.mts` (presigned signing and CORS) and `r2/set-cors.mts`, which target the real bucket on purpose; run them only when a change touches R2 signing or CORS, and say so in the PR. `npm run check` and `npm run lint` pass before a PR goes up. A showboat demo (`uvx showboat`, `docs/demos/`) is optional: worth it when a flow is worth replaying later.
+- **Review:** `/code-review medium <PR number>` (name the level every time; without one the skill reuses the last level typed). Fix what it finds, or say why a finding is wrong, and re-review until a pass is clean. If fixes start trading one finding for another, stop and report rather than merge.
+- **Merge:** a clean PR is squash-merged to `main` (`gh pr merge --squash --delete-branch`), which **deploys to production**. Set `passes: true` for its stories in the same PR.
+- **Blocked stories** (a missing credential, a decision only the owner can make, a UI change with no browser to check it in) keep `passes: false` and stay unmerged. Note what is needed in the PR, or in the story's `notes` if there is no PR yet, and move on to the next story that doesn't depend on it. List every blocked story in the final report.
+- **What to write down:** anything non-obvious a later change must respect goes into the matching `docs/notes/<area>.md` (or this file, if it cuts across areas), in the same PR. `agents/progress.txt` is the history of the earlier one-story-per-session runs: read its Codebase Patterns when useful, but don't append to it.
+- **Report at the end of a run:** the PRs (merged or open), what was verified and how, blocked stories and why, and what comes next.
 
 ## graphify
 

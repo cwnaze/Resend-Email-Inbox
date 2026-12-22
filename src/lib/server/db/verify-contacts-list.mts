@@ -3,7 +3,8 @@
 // (US-I03).
 //
 // Run with:
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/db/verify-contacts-list.mts
+//   npm run dev:run -- npx tsx src/lib/server/db/verify-contacts-list.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // Same shape as `verify-inbox-list.mts`: there is no separate test database, so
 // this seeds rows into the live one and the `finally` block deletes every

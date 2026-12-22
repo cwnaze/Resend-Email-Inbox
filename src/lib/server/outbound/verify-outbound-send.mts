@@ -2,7 +2,8 @@
 // `Message-ID`, and `storeSentEmail` against the live Turso DB.
 //
 // Run with:
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/outbound/verify-outbound-send.mts
+//   npm run dev:run -- npx tsx src/lib/server/outbound/verify-outbound-send.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // Same shape as `src/lib/server/db/verify-inbox-list.mts`: the pure half runs on
 // fixtures, the write half seeds into the live database (there is no separate

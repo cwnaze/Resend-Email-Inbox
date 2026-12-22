@@ -9,6 +9,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { resolvePorts } from './env.mjs';
 
 const argv = process.argv.slice(2);
 const opts = { attach: [] };
@@ -47,7 +48,8 @@ const body = {
 		content_base64: fs.readFileSync(f).toString('base64')
 	}))
 };
-const port = Number(process.env.FAKE_RESEND_PORT || 9820);
+// The running dev:local's port, as it recorded it in .dev/ports.json.
+const port = resolvePorts({ fromRecord: true }).resend;
 try {
 	const r = await fetch(`http://127.0.0.1:${port}/_deliver`, {
 		method: 'POST',

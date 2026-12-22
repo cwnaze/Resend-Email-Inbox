@@ -13,26 +13,33 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createFakeR2 } from './fake-r2.mjs';
 import { createFakeResend } from './fake-resend.mjs';
+import net from 'node:net';
+import {
+	devDir,
+	envFilesPresent,
+	localEnv,
+	pidAlive,
+	portsFile,
+	readPortsRecord,
+	resolvePorts,
+	root
+} from './env.mjs';
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
-const dev = path.join(root, '.dev');
 const args = process.argv.slice(2);
-const APP_PORT = Number(process.env.APP_PORT || 5173);
-const R2_PORT = Number(process.env.FAKE_R2_PORT || 9810);
-const RESEND_PORT = Number(process.env.FAKE_RESEND_PORT || 9820);
+const ports = resolvePorts({ fromRecord: false });
+const APP_PORT = ports.app;
+const R2_PORT = ports.r2;
+const RESEND_PORT = ports.resend;
+const dev = devDir;
 
 if (args.includes('--reset')) {
 	fs.rmSync(dev, { recursive: true, force: true });
 	console.log('Reset: removed .dev/');
 }
-// Every env file Vite/SvelteKit loads in dev mode. Any of them can hold real credentials.
-const ENV_FILES = ['.env', '.env.local', '.env.development', '.env.development.local'];
-const found = ENV_FILES.filter((f) => fs.existsSync(path.join(root, f)));
+const found = envFilesPresent();
 if (found.length && !args.includes('--allow-env')) {
 	console.error(
 		`${found.join(', ')} exist${found.length === 1 ? 's' : ''}. Vite would load ${found.length === 1 ? 'its' : 'their'} values (possibly production credentials) next to the local fakes.\nMove ${found.length === 1 ? 'it' : 'them'} aside, or pass --allow-env if you know ${found.length === 1 ? 'it holds' : 'they hold'} nothing real.`
@@ -41,33 +48,11 @@ if (found.length && !args.includes('--allow-env')) {
 }
 fs.mkdirSync(dev, { recursive: true });
 
-const secretFile = path.join(dev, 'webhook-secret');
-if (!fs.existsSync(secretFile))
-	fs.writeFileSync(secretFile, `whsec_${crypto.randomBytes(24).toString('base64')}`, {
-		mode: 0o600
-	});
-const webhookSecret = fs.readFileSync(secretFile, 'utf8').trim();
-
-const dbFile = path.join(dev, 'local.db');
 // Seeded only once it has succeeded: drizzle-kit creates the db file before the seed runs, so the
 // file's existence alone would skip the seed for good after a failed first start.
 const seededMarker = path.join(dev, 'seeded');
-const env = {
-	...process.env,
-	// A real file URL, so a checkout path with spaces, '#' or '%' still names the right file.
-	TURSO_DATABASE_URL: pathToFileURL(dbFile).href,
-	TURSO_AUTH_TOKEN: 'local-dev',
-	R2_ACCOUNT_ID: 'local-dev',
-	R2_ACCESS_KEY_ID: 'local-dev',
-	R2_SECRET_ACCESS_KEY: 'local-dev-secret',
-	R2_BUCKET_NAME: 'inbox-dev',
-	R2_ENDPOINT: `http://127.0.0.1:${R2_PORT}`,
-	RESEND_API_KEY: 're_local_dev',
-	RESEND_BASE_URL: `http://127.0.0.1:${RESEND_PORT}`,
-	AUTH_RECIPIENT_EMAIL: 'casey@localhost.test',
-	RESEND_INBOUND_WEBHOOK_SECRET: webhookSecret,
-	CONTACT_ALLOWED_ORIGINS: `http://localhost:${APP_PORT},http://127.0.0.1:${APP_PORT}`
-};
+const env = localEnv(ports, { createSecret: true });
+const webhookSecret = env.RESEND_INBOUND_WEBHOOK_SECRET;
 const bin = (name) => path.join(root, 'node_modules', '.bin', name);
 // Async on purpose: the fakes answer from this process's event loop, and the seed uploads to
 // the fake R2, so a blocking spawnSync here would deadlock.
@@ -112,6 +97,28 @@ const app = spawn(
 		stdio: 'inherit'
 	}
 );
+// Recorded only once Vite answers on its port, and never over the record of another dev:local
+// that is still alive: a second launch, failed or not, leaves the running one's record alone.
+const appListening = () =>
+	new Promise((ok) => {
+		const s = net.connect(APP_PORT, '127.0.0.1');
+		s.once('connect', () => (s.destroy(), ok(true)));
+		s.once('error', () => ok(false));
+	});
+(async () => {
+	for (let i = 0; i < 120 && app.exitCode === null; i++) {
+		if (await appListening()) {
+			const other = readPortsRecord();
+			if (other && other.pid !== process.pid && pidAlive(other.pid))
+				console.warn(
+					`.dev/ports.json belongs to another running dev:local (pid ${other.pid}); left as is.`
+				);
+			else fs.writeFileSync(portsFile, JSON.stringify({ pid: process.pid, ...ports }));
+			return;
+		}
+		await new Promise((r) => setTimeout(r, 500));
+	}
+})();
 console.log(`
   Local inbox:  http://localhost:${APP_PORT}
   Sign in:      press "Send me a code"; the code is printed here (the seeded demo code 123456 also works once)
@@ -133,6 +140,12 @@ for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(sig, () => stop(0)
 // However this process ends, Vite goes with it, so it never holds the port as an orphan.
 process.on('exit', () => {
 	if (app.exitCode === null && app.signalCode === null) app.kill('SIGKILL');
+	try {
+		if (JSON.parse(fs.readFileSync(portsFile, 'utf8')).pid === process.pid)
+			fs.unlinkSync(portsFile);
+	} catch {
+		// no record, or another launch's: leave it
+	}
 });
 process.on('uncaughtException', (e) => {
 	console.error('dev:local crashed:', e);

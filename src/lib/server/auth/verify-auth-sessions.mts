@@ -18,7 +18,8 @@
 // `finally` block below, so debris doesn't survive an unexpected throw), but
 // "run the verify script" is not a read-only operation.
 //
-// Run via: node --env-file=.env node_modules/.bin/tsx src/lib/server/auth/verify-auth-sessions.mts
+// Run via: npm run dev:run -- npx tsx src/lib/server/auth/verify-auth-sessions.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 import type { Cookies } from '@sveltejs/kit';
 import { createClient } from '@libsql/client';
 import { eq, inArray } from 'drizzle-orm';

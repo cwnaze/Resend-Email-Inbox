@@ -4,7 +4,8 @@
 // verify-auth-sessions.mts (US-B01), verify-schema.mts (US-D01), and
 // r2/verify.mts (US-A02). Run via:
 //
-//   node --env-file=.env node_modules/.bin/tsx src/lib/server/auth/verify-request-code.mts
+//   npm run dev:run -- npx tsx src/lib/server/auth/verify-request-code.mts
+// (local database and fakes, US-K01; `node --env-file=.env …` would run it against production)
 //
 // This intentionally does NOT call the real Resend API (no real
 // RESEND_API_KEY is provisioned in this dev environment — see progress.txt/
