@@ -794,3 +794,25 @@ Reviewed the diff and re-exercised the feature. One real bug, found by asking wh
     (`ensure_ascii` either way) and buries a two-line change in a 28-line diff. Use a
     targeted string edit.
 ---
+
+## 2026-12-22 - US-K01 Local dev with no real credentials
+- Implemented `npm run dev:local` (`scripts/dev-local/dev-local.mjs`): local libSQL file, in-repo
+  fake R2 (`fake-r2.mjs`) and fake Resend (`fake-resend.mjs`), generated webhook secret, schema
+  push + one-time demo seed, then `vite dev`. `npm run dev:deliver` (`deliver.mjs`) "receives"
+  mail through a Svix-signed webhook. `src/lib/server/r2/endpoint.ts` is now the one place the S3
+  endpoint is built; `R2_ENDPOINT` is loopback-only.
+- Files changed: `scripts/dev-local/*` (new), `src/lib/server/r2/endpoint.ts` (new),
+  `src/lib/server/r2/index.ts`, `set-cors.mts`, `verify.mts`, `src/lib/server/db/seed-f03-demo.mts`,
+  `package.json`, `.gitignore`, `.env.example`, `docs/notes/infrastructure.md`, `CLAUDE.md`,
+  `docs/demos/US-K01.md`, `agents/prd.json`.
+- Verified: `npm run check` 0 errors; `showboat verify docs/demos/US-K01.md` exit 0; `r2/verify.mts`
+  passes against the fake; in a real browser: sign in with the printed code, open a delivered
+  thread, download its attachment (bytes match), send from Compose (recorded, not sent).
+  `npm run lint` fails on `src/lib/server/contact/submission.ts:67` (`no-control-regex`), which is
+  unchanged from `main`: pre-existing, not touched here.
+- **Learnings for future iterations:**
+  - The Resend SDK reads `RESEND_BASE_URL` itself, so pointing it at a fake needs no app code.
+  - libSQL takes `file:` URLs, and drizzle-kit's `turso` dialect pushes to one fine.
+  - Fake servers that live in the launcher's process need async child spawns, or the child's
+    requests to them deadlock.
+---

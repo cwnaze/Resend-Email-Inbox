@@ -14,6 +14,7 @@ import { DeleteObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client
 import * as schema from './schema.js';
 import { attachments, authCodes, contacts, emails, threads } from './schema.js';
 import { hashAuthCode } from '../auth/auth-codes.js';
+import { r2Endpoint } from '../r2/endpoint.js';
 
 const STAMP = 'f03-demo';
 
@@ -35,7 +36,7 @@ const db = drizzle(client, { schema });
 // constraint `r2/verify.mts` works around, and the same way.
 const r2 = new S3Client({
 	region: 'auto',
-	endpoint: `https://${requireEnv('R2_ACCOUNT_ID')}.r2.cloudflarestorage.com`,
+	...r2Endpoint(requireEnv('R2_ACCOUNT_ID'), process.env.R2_ENDPOINT),
 	credentials: {
 		accessKeyId: requireEnv('R2_ACCESS_KEY_ID'),
 		secretAccessKey: requireEnv('R2_SECRET_ACCESS_KEY')
