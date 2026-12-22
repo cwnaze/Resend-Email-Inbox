@@ -1,6 +1,7 @@
 <script lang="ts">
 	/**
-	 * A recipient field (To or Cc) with contact autocomplete (US-H01).
+	 * A recipient field (To, Cc or Bcc) with contact autocomplete (US-H01; Bcc is
+	 * US-M03 and is this same component).
 	 *
 	 * One plain `<input name="to">` holding a comma-separated list, **not** a
 	 * chip/token widget over a hidden input. Two reasons: the field still works
@@ -29,7 +30,7 @@
 
 	interface Props {
 		/** Form field name, which is also the id stem for the label/listbox wiring. */
-		name: 'to' | 'cc';
+		name: 'to' | 'cc' | 'bcc';
 		label: string;
 		/** Bound to the parent so it can validate the whole draft in one place. */
 		value: string;
@@ -112,7 +113,13 @@
 	function onKeydown(event: KeyboardEvent) {
 		if (event.key === 'Escape') {
 			// Doesn't clear the field — Escape closes the popup, and a keystroke that
-			// discarded typed addresses would be a data-loss trap.
+			// discarded typed addresses would be a data-loss trap. It is *only* the
+			// popup's key (US-M03): when the popup is open the event stops here, so
+			// nothing further up the page can ever treat it as "close compose".
+			if (open) {
+				event.preventDefault();
+				event.stopPropagation();
+			}
 			close();
 			return;
 		}

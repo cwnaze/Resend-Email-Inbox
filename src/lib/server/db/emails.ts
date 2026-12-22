@@ -42,6 +42,8 @@ export type NewOutboundEmail = {
 	fromEmail: string;
 	toEmails: string[];
 	ccEmails: string[];
+	/** Blind copies (US-M03); omitted means none. */
+	bccEmails?: string[];
 	subject: string;
 	bodyText: string;
 	/** Must already be sanitized if present — see `inbound/sanitize.ts`. */
@@ -163,9 +165,10 @@ export async function insertOutboundEmail(db: Database, values: NewOutboundEmail
 	const [inserted] = await db
 		.insert(emails)
 		.values({
-			...rest,
 			direction: 'outbound',
+			// Overridden by `rest` when the caller passes Bcc (US-M03).
 			bccEmails: [],
+			...rest,
 			isRead: true,
 			isDeleted: false,
 			receivedAt: sentAt

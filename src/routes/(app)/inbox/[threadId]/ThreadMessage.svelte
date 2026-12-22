@@ -41,6 +41,8 @@
 			blockedImageCount: number;
 			body: string;
 			attachments: { id: string; filename: string; size: string }[];
+			/** Whether Reply all would copy anyone Reply does not (US-M03). */
+			canReplyAll: boolean;
 		};
 	}
 
@@ -58,6 +60,12 @@
 	// appended, and the id is percent-encoded on the way in.
 	const replyHref = $derived(
 		`${resolve('/(app)/compose')}?replyTo=${encodeURIComponent(message.id)}` as ResolvedPathname
+	);
+
+	// Reply all (US-M03), the same shape again: compose reads every recipient of
+	// this row server-side and pre-fills To with the sender, Cc with the rest.
+	const replyAllHref = $derived(
+		`${resolve('/(app)/compose')}?replyAll=${encodeURIComponent(message.id)}` as ResolvedPathname
 	);
 
 	// Forward (US-H04), built the same way and carrying the same single thing: the
@@ -191,6 +199,19 @@
 		<a href={replyHref} aria-label={`Reply to message from ${message.sender}`} class="action">
 			<span aria-hidden="true">[</span>Reply<span aria-hidden="true">]</span>
 		</a>
+		<!--
+			Reply all (US-M03): beside Reply, and only when it would reach someone Reply
+			does not — a message to the owner alone has no "all" to reply to.
+		-->
+		{#if message.canReplyAll}
+			<a
+				href={replyAllHref}
+				aria-label={`Reply all to message from ${message.sender}`}
+				class="action"
+			>
+				<span aria-hidden="true">[</span>Reply&nbsp;all<span aria-hidden="true">]</span>
+			</a>
+		{/if}
 		<!--
 			Forward (US-H04). A GET link like Reply, for the same reasons — opening a
 			pre-filled compose screen changes nothing — and carrying only this

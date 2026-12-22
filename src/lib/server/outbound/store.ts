@@ -20,6 +20,12 @@ export type SentEmail = {
 	fromEmail: string;
 	toEmails: string[];
 	ccEmails: string[];
+	/**
+	 * Blind copies (US-M03). Stored in `emails.bcc_emails` — the owner's own copy
+	 * is the one place a Bcc may be recorded, since no recipient's copy shows it.
+	 * Optional so older callers need not pass one; absent means none.
+	 */
+	bccEmails?: string[];
 	subject: string;
 	bodyText: string;
 	/**
@@ -85,6 +91,7 @@ export async function storeSentEmail(
 			fromEmail: sent.fromEmail,
 			toEmails: sent.toEmails,
 			ccEmails: sent.ccEmails,
+			bccEmails: sent.bccEmails ?? [],
 			subject: sent.subject,
 			bodyText: sent.bodyText,
 			// No HTML part is sent (see `email/resend.ts`), so there is none to store.
@@ -96,7 +103,9 @@ export async function storeSentEmail(
 
 		await touchThreadForSentMessage(tx, threadId, now);
 
-		for (const address of [...sent.toEmails, ...sent.ccEmails]) {
+		// Bcc'd people are correspondents too: the owner wrote to them, so they
+		// belong in the autocomplete like anyone in To or Cc.
+		for (const address of [...sent.toEmails, ...sent.ccEmails, ...(sent.bccEmails ?? [])]) {
 			await upsertAutoContact(tx, { email: address }, now);
 		}
 

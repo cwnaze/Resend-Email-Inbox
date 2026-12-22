@@ -573,6 +573,25 @@
       "priority": 38,
       "passes": true,
       "notes": "Production needs INBOX_EMAIL set in Vercel before this merges, or login-code sending fails (the send throws INBOX_EMAIL is not set)."
+    },
+    {
+      "id": "US-M03",
+      "title": "Compose quality of life: drafts, Reply all, Bcc, send shortcut, sent notice",
+      "description": "As the owner, I want compose to behave like a real mail client: what I write is saved as a draft I can come back to, I can reply to everyone or blind-copy someone, send from the keyboard, and see that a message went out.",
+      "acceptanceCriteria": [
+        "Compose autosaves server-side to a new drafts table (debounced, and with keepalive when the page is left): To/Cc/Bcc/subject/body as typed, the reply/reply-all/forward context and the picked attachments' pending R2 keys; the header shows Saving\u2026 / Saved / Not saved",
+        "/drafts lists every draft (recipients, subject, snippet, time, mode, file count), most recent first; a row resumes the draft in compose with its fields, files and context; Discard asks first",
+        "Sending a draft deletes it; discarding from compose asks first and sweeps the draft's pending files",
+        "The shell nav has Drafts with a count after Contacts, and scrolls sideways on a phone instead of overflowing at 375px",
+        "Reply all sits beside Reply on any message where it would copy someone: To is the sender, Cc everyone else minus the owner's own address",
+        "A + Bcc toggle like Cc; Bcc is validated like Cc (malformed or already in To/Cc blocks the send), sent via Resend's bcc, stored in emails.bcc_emails and upserted as a contact",
+        "Cmd/Ctrl+Enter sends when Send is enabled; Escape only closes an open autocomplete",
+        "A successful send redirects to the reply's thread (or the inbox) and shows a one-shot Sent toast there, keeping the delivered-but-not-stored warning",
+        "Every mutating action (autosave endpoint, both discard actions, send) validates the session itself; npm run check passes; lint passes apart from the existing submission.ts error; verify-compose-addresses, verify-outbound-send and verify-schema pass on dev:local"
+      ],
+      "priority": 39,
+      "passes": true,
+      "notes": "SentToast.svelte lives in src/routes/(app)/compose/ on purpose: a shared toast component is being built concurrently in src/lib/components/ and should absorb it. The Drafts nav link was placed after Contacts pending the merge with the Inbox/Starred/Sent/Archive/Trash nav work."
     }
   ]
 }
