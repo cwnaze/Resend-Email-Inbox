@@ -84,7 +84,11 @@ export async function mailPulse(
 	`);
 
 	const inboxUnread = Number(row?.inbox_unread ?? 0);
-	const cursor = row?.rid == null ? 0 : Number(row.rid);
+	// Rounded **up** to a whole ms: `created_at`'s SQL default (`unixepoch('subsec') * 1000`)
+	// can store a fraction, which `parsePulseSince` (digits only) would refuse, leaving the
+	// tab on "first poll" forever. Up, not down, so `created_at > since` doesn't count the
+	// cursor's own email as new again (index-friendly: no expression on the column).
+	const cursor = row?.rid == null ? 0 : Math.ceil(Number(row.rid));
 	const threadVisible = Number(row?.thread_visible ?? 0);
 	const lastActivity = row?.last_activity == null ? 0 : Number(row.last_activity);
 

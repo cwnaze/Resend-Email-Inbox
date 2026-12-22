@@ -13,7 +13,7 @@
 // enforces the FKs.
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
-import { eq, inArray } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import * as schema from './schema.js';
 import { attachments, emails, threads } from './schema.js';
 import type { Database } from './types.js';
@@ -1857,6 +1857,20 @@ try {
 			'pulse: mail arriving after the newest email was deleted forever still counts as new',
 			(await mailPulse(db, { since: before })).newCount,
 			1
+		);
+		// A fractional created_at (the SQL default can store one) still yields a cursor
+		// the endpoint accepts, and that email isn't new again after it.
+		await db.run(sql`update ${emails} set created_at = ${base + 1.6} where thread_id = ${next}`);
+		const frac = (await mailPulse(db)).cursor;
+		equal(
+			'pulse: a fractional created_at gives a whole-ms cursor',
+			parsePulseSince(String(frac)),
+			frac
+		);
+		equal(
+			'pulse: …and that email is not new after it',
+			(await mailPulse(db, { since: frac })).newCount,
+			0
 		);
 		await db.delete(emails).where(eq(emails.threadId, next));
 	}
