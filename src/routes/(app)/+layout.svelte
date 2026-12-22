@@ -35,6 +35,9 @@
 	// The live inbox (US-M08): polling, the tab title and favicon badge, new-mail notices.
 	import LiveMail from './LiveMail.svelte';
 	import { live } from '$lib/inbox/live.svelte';
+	// Keyboard shortcuts (US-M07): the one keydown handler and the `?` overlay, plus the band's hint.
+	import Shortcuts from '$lib/shortcuts/Shortcuts.svelte';
+	import ShortcutsHint from '$lib/shortcuts/ShortcutsHint.svelte';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
@@ -170,6 +173,7 @@
 				</a>
 			{/if}
 		{/each}
+		<ShortcutsHint />
 	</nav>
 
 	<main data-scroll-root class="min-w-0 flex-1 overflow-y-auto">
@@ -177,6 +181,7 @@
 	</main>
 
 	<Toaster />
+	<Shortcuts />
 </div>
 
 <SentToast flash={data.composeFlash} />

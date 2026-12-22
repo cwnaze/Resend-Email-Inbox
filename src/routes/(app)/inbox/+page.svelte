@@ -43,6 +43,7 @@
 	import { live } from '$lib/inbox/live.svelte';
 	import { threadSelection } from '$lib/inbox/selection.svelte';
 	import { LIST_THROUGH_PARAM } from '$lib/inbox/params';
+	import { provideListSelection } from '$lib/shortcuts/list-cursor';
 
 	let { data }: { data: PageData } = $props();
 
@@ -55,6 +56,15 @@
 		// of this effect (it would re-run itself forever).
 		return untrack(() => live.holdList());
 	});
+
+	// Keyboard shortcuts (US-M07) act on the real selection (US-M06): x toggles the cursor row,
+	// and e / # / s / Shift+U / Shift+I act on the selection when it is not empty.
+	$effect(() =>
+		provideListSelection({
+			toggle: (id) => threadSelection.toggle(id),
+			selected: () => threadSelection.ids
+		})
+	);
 
 	// An empty list means something different under a search or a filter than in
 	// a genuinely empty inbox, and "New mail will show up here" would be

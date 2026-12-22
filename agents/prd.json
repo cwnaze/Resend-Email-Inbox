@@ -643,7 +643,7 @@
         "Without JavaScript the boxes post their ids through the toolbar form (shown by CSS :has), row actions are plain POSTs, and Clear is a form reset; every action is an existing thread action that validates the session itself",
         "A small documented selection API (threadSelection, runThreadOp in src/lib/inbox/selection.svelte.ts) for keyboard shortcuts; npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list passes on dev:local"
       ],
-      "priority": 43,
+      "priority": 42,
       "passes": true,
       "notes": "Touches listInboxThreads only to select the preview email's direction and to_emails (two fields). The inbox page gains one import and one <SelectionBar> line; the bar must stay a direct child of the list's <section> because its CSS shows the toolbar by :has() on that section."
     },
@@ -661,9 +661,26 @@
         "The thread view shows '1 new message in this conversation [Show]' when a message arrives in the open thread, without refreshing under the reader",
         "npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list.mts passes on dev:local"
       ],
-      "priority": 45,
+      "priority": 44,
       "passes": true,
       "notes": "No schema change. Touches shared files minimally: the (app) shell (mounts LiveMail, unread count prefers live.inboxUnread), inbox/+page.svelte (NewMailBar + a <title>), inbox/[threadId]/+page.svelte (NewInThreadNotice), ThreadRow.svelte (relativeTime gets clock.now)."
+    },
+    {
+      "id": "US-M07",
+      "title": "Gmail-style keyboard shortcuts with a help overlay",
+      "description": "As the owner, I want to triage and read mail from the keyboard, with the shortcuts one keypress away when I forget them.",
+      "acceptanceCriteria": [
+        "One global keydown handler, mounted once in the (app) shell, ignored while typing in an input/textarea/select/contenteditable and when Ctrl/Cmd/Alt is held; bindings live in a documented registry (src/lib/shortcuts/registry.svelte.ts) that features add to",
+        "List: j/k move a visible cursor (ochre > marker, raised row, scrolled into view, focus on the row link); o or Enter opens; x toggles selection (provideListSelection hook for the bulk feature, falls back to a row checkbox); e archive (unarchive in Archive); # trash; s star; Shift+U mark unread; Shift+I mark read",
+        "Thread view: e archive, # trash, s star, r reply, a reply all (reply when there is no one else), f forward, u or Escape back to the list with the cursor on that thread, j/k next/previous thread in the list order",
+        "Global: c compose, / focus search (from another page: go to the list and focus it), g then i/s/t/d/a/x for Inbox/Starred/Sent/Drafts/Archive/Trash, g then c Contacts, ? toggles the help overlay",
+        "Keyed actions use the buttons' own paths: the thread toolbar's forms (requestSubmit), the row's star form, the Reply/Forward links, and on the list postThreadOp + announceThreadOp (the Undo path and toast)",
+        "The help overlay is a focus-trapped modal plate listing every registered shortcut by scope, closed by Escape, ? or the scrim; a [?] shortcuts hint sits at the end of the mailbox band on devices with a fine pointer",
+        "npm run check and npm run lint pass; verified in a browser at 1440x900 and 390x844 in both themes"
+      ],
+      "priority": 43,
+      "passes": true,
+      "notes": "x calls provideListSelection's toggle once the bulk-selection feature provides it (src/lib/shortcuts/list-cursor.ts); until then it clicks a checkbox in the cursor row if there is one. List actions apply to the selection when one is provided and non-empty."
     }
   ]
 }

@@ -86,3 +86,7 @@
 - **Holding the list:** anything with list state a refresh would lose or shift (a bulk selection, pages appended by Load more) should call `const release = live.holdList()` and `release()` when the state clears. While held, new mail waits behind the bar.
 - **The unread count has one live value**, `live.inboxUnread`: seeded from every new `page.data` (the thread page's post-mark-read recount wins, as before) and overwritten by each poll, whichever came last. The shell's nav count, the tab title ("(3) Inbox", via `titleWithUnread`, re-applied by a `MutationObserver` whenever a page sets its title) and the favicon badge (`favicon-badge.ts`: the app's icon redrawn on a canvas with a square ember tab, `9+` past nine, the original restored at zero) all read it. The inbox list now sets its own `<title>` ("Inbox", "Starred — Inbox", …): without one, it kept the previous page's.
 - **Relative times tick** on `clock.now` (same module): one 30s interval for the whole app, stopped while hidden. `ThreadRow` passes it to `relativeTime`. On the server `clock.now` is always `new Date()` (module state is shared between requests there).
+
+### Keyboard cursor (US-M07)
+
+- The `j`/`k` cursor and every list shortcut find rows by their **thread link** (a link in `<main>` to `/inbox/<id>`) and mark the link's `<li>` with `data-kb-cursor`. A row must keep exactly one thread link inside an `<li>`, and its star stays a `form button[aria-pressed]`. Contract and the bulk-selection hook (`provideListSelection`) are in `docs/notes/ui.md`.
