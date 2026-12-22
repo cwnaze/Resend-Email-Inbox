@@ -610,6 +610,24 @@
       "priority": 40,
       "passes": true,
       "notes": "SentToast.svelte lives in src/routes/(app)/compose/ on purpose: a shared toast component is being built concurrently in src/lib/components/ and should absorb it. The Drafts nav link was placed after Contacts pending the merge with the Inbox/Starred/Sent/Archive/Trash nav work."
+    },
+    {
+      "id": "US-M06",
+      "title": "Multi-select and row actions in the thread list",
+      "description": "As the owner, I want to select several threads and act on them at once, and to archive, trash or mark a thread from the list without opening it, like any real mail client.",
+      "acceptanceCriteria": [
+        "Every row has an ASCII [ ] / [x] select box that is a real, labeled checkbox; shift-click selects the range from the last box toggled",
+        "The list header has a select-all box for the rows on this page, with an indeterminate [-] state when some are selected",
+        "When anything is selected a sticky selection toolbar replaces the header: N selected, Archive or Move to Inbox, Trash or Restore (by mailbox), Mark read, Mark unread, Star, Unstar (each offered only when it would change a selected row), Delete forever in Trash behind an in-place confirmation, and Clear",
+        "A batch is one POST narrowed to the threads it changes and one toast with an exact Undo",
+        "On pointer devices, hovering a row (or keyboard focus inside it) shows compact ASCII actions over the date: archive/move to Inbox, trash/restore, mark read/unread; the star stays; on touch screens these never show and the always-visible box reaches the toolbar",
+        "Rows whose newest message the owner sent show To: <recipient> (+N) instead of the owner",
+        "Without JavaScript the boxes post their ids through the toolbar form (shown by CSS :has), row actions are plain POSTs, and Clear is a form reset; every action is an existing thread action that validates the session itself",
+        "A small documented selection API (threadSelection, runThreadOp in src/lib/inbox/selection.svelte.ts) for keyboard shortcuts; npm run check passes; lint passes apart from the existing submission.ts error; verify-inbox-list passes on dev:local"
+      ],
+      "priority": 43,
+      "passes": true,
+      "notes": "Touches listInboxThreads only to select the preview email's direction and to_emails (two fields). The inbox page gains one import and one <SelectionBar> line; the bar must stay a direct child of the list's <section> because its CSS shows the toolbar by :has() on that section."
     }
   ]
 }

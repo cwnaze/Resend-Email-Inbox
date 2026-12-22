@@ -38,7 +38,13 @@ import {
 } from './thread-state.js';
 import { touchThreadForNewMessage, touchThreadForSentMessage } from './emails.js';
 import { MAILBOXES, mailboxSearch, parseMailbox } from '../../inbox/mailbox.js';
-import { inverseThreadOp, threadActionSearch, threadOpMessage } from '../../inbox/thread-ops.js';
+import {
+	inverseThreadOp,
+	moveThreadOps,
+	threadActionSearch,
+	threadOpMessage,
+	threadsChangedBy
+} from '../../inbox/thread-ops.js';
 import {
 	absoluteTime,
 	addressListLabel,
@@ -46,6 +52,7 @@ import {
 	bodySnippet,
 	formatFileSize,
 	htmlToPlainText,
+	recipientLabel,
 	relativeTime,
 	senderLabel
 } from '../../inbox/format.js';
@@ -687,6 +694,28 @@ equal(
 	'?/trash&box=archive'
 );
 
+// US-M06: multi-select helpers.
+const picked = [
+	{ id: 'a', isRead: true, isStarred: true },
+	{ id: 'b', isRead: false, isStarred: false },
+	{ id: 'c', isRead: true, isStarred: false }
+];
+equal('star sends only the unstarred', threadsChangedBy('star', picked), ['b', 'c']);
+equal('unstar sends only the starred', threadsChangedBy('unstar', picked), ['a']);
+equal('mark read sends only the unread', threadsChangedBy('markRead', picked), ['b']);
+equal('mark unread sends only the read', threadsChangedBy('markUnread', picked), ['a', 'c']);
+equal('archive sends every id', threadsChangedBy('archive', picked), ['a', 'b', 'c']);
+equal('inbox moves', moveThreadOps('inbox'), { archive: 'archive', trash: 'trash' });
+equal('archive moves', moveThreadOps('archive'), { archive: 'unarchive', trash: 'trash' });
+equal('trash moves', moveThreadOps('trash'), { archive: null, trash: 'restore' });
+equal('recipient, one', recipientLabel(['a@example.com']), 'a@example.com');
+equal(
+	'recipient, more',
+	recipientLabel([' a@example.com', '', 'b@example.com', 'c@example.com']),
+	'a@example.com +2'
+);
+equal('recipient, none', recipientLabel([]), '');
+
 // ---------------------------------------------------------------------------
 // listInboxThreads against the live DB
 // ---------------------------------------------------------------------------
@@ -845,6 +874,10 @@ try {
 		senderLabel(newerRow.fromName, newerRow.fromEmail),
 		'newer@example.com'
 	);
+
+	// US-M06: a row says which way its preview email went, and to whom.
+	equal('carries the preview direction', newerRow.direction, 'inbound');
+	check('carries the preview recipients', Array.isArray(newerRow.toEmails), newerRow.toEmails);
 
 	const limited = await listInboxThreads(db, { limit: 1 });
 	check('honors the limit', limited.length === 1, limited.length);

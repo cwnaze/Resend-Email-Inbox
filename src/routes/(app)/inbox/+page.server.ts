@@ -8,7 +8,7 @@ import { resolve } from '$app/paths';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
 import { listInboxThreads } from '$lib/server/db/inbox';
-import { bodySnippet, senderLabel } from '$lib/inbox/format';
+import { bodySnippet, recipientLabel, senderLabel } from '$lib/inbox/format';
 import { INBOX_FILTER_PARAM, parseInboxFilter } from '$lib/inbox/filter';
 import { INBOX_SEARCH_PARAM, parseInboxQuery } from '$lib/inbox/search';
 import { MAILBOX_PARAM, mailboxSearch, parseMailbox } from '$lib/inbox/mailbox';
@@ -35,6 +35,9 @@ export const load: PageServerLoad = async ({ url }) => {
 			subject: row.subject,
 			sender: senderLabel(row.fromName, row.fromEmail),
 			senderEmail: row.fromEmail,
+			// Mail the owner sent shows who it went to, not the owner (US-M06).
+			recipient: row.direction === 'outbound' ? recipientLabel(row.toEmails) : '',
+			recipients: row.direction === 'outbound' ? row.toEmails.join(', ') : '',
 			snippet: bodySnippet(row.bodyText, row.bodyHtml),
 			messageCount: row.messageCount,
 			isRead: row.isRead,

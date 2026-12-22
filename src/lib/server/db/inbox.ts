@@ -23,6 +23,9 @@ export type InboxThreadRow = {
 	subject: string;
 	fromEmail: string;
 	fromName: string | null;
+	/** The latest email's direction and recipients: a sent row shows "To:" (US-M06). */
+	direction: 'inbound' | 'outbound';
+	toEmails: string[];
 	bodyText: string | null;
 	bodyHtml: string | null;
 	receivedAt: Date;
@@ -200,6 +203,8 @@ export async function listInboxThreads(
 			subject: emails.subject,
 			fromEmail: emails.fromEmail,
 			fromName: emails.fromName,
+			direction: emails.direction,
+			toEmails: emails.toEmails,
 			bodyText: emails.bodyText,
 			bodyHtml: emails.bodyHtml,
 			receivedAt: emails.receivedAt,
