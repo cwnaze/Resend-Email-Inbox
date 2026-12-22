@@ -56,6 +56,8 @@
 			messageCount: number;
 			isRead: boolean;
 			isStarred: boolean;
+			isArchived: boolean;
+			isTrashed: boolean;
 			lastMessageAt: Date;
 		};
 		/** The mailbox the list shows; rides on the thread link so Back returns here (US-M01). */
@@ -81,7 +83,9 @@
 	const starAction = $derived(threadActionSearch(starOp, page.url.searchParams));
 
 	// Row actions (US-M06). One form, one submit button per op; the button says which.
-	const moves = $derived(moveThreadOps(mailbox));
+	// From the row's own state, not the page's mailbox (an `in:` search mixes mailboxes),
+	// so each offered op changes this thread and its Undo restores exactly that.
+	const moves = $derived(moveThreadOps(mailbox, [thread]));
 	const readOp = $derived<ThreadOp>(thread.isRead ? 'markUnread' : 'markRead');
 	const rowOps = $derived(
 		[moves.archive, moves.trash, readOp].filter((op): op is ThreadOp => op !== null)

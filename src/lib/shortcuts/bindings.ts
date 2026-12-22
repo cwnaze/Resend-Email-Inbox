@@ -17,7 +17,7 @@ import { tick } from 'svelte';
 import { toast } from '$lib/components/toast.svelte';
 import { mailboxLabel, mailboxSearch, type Mailbox } from '$lib/inbox/mailbox';
 import { announceThreadOp, postThreadOp } from '$lib/inbox/thread-action-client';
-import { threadsChangedBy, type ThreadOp } from '$lib/inbox/thread-ops';
+import { moveThreadOps, threadsChangedBy, type ThreadOp } from '$lib/inbox/thread-ops';
 import { threadSelection } from '$lib/inbox/selection.svelte';
 import {
 	cursorRow,
@@ -84,6 +84,12 @@ function targetIds(): string[] {
 	if (selected.length > 0) return selected;
 	const row = cursorRow();
 	return row ? [row.id] : [];
+}
+
+/** The loaded rows' state for `ids`; empty unless the list knows every one of them. */
+function knownRows(ids: string[]) {
+	const known = threadSelection.rows.filter((t) => ids.includes(t.id));
+	return known.length === ids.length ? known : [];
 }
 
 async function listOp(op: ThreadOp, requested: string[]): Promise<void> {
@@ -157,9 +163,10 @@ export function defaultShortcuts(ctx: BindingContext): Shortcut[] {
 			keys: ['e'],
 			label: 'Archive, or back to Inbox',
 			run: () => {
-				const mailbox = ctx.mailbox();
-				if (mailbox === 'trash') return;
-				return listOp(mailbox === 'archive' ? 'unarchive' : 'archive', targetIds());
+				const ids = targetIds();
+				const { archive } = moveThreadOps(ctx.mailbox(), knownRows(ids));
+				if (archive === null) return;
+				return listOp(archive, ids);
 			}
 		},
 		{
@@ -168,8 +175,11 @@ export function defaultShortcuts(ctx: BindingContext): Shortcut[] {
 			keys: ['#'],
 			label: 'Move to Trash',
 			run: () => {
-				if (ctx.mailbox() === 'trash') return;
-				return listOp('trash', targetIds());
+				const ids = targetIds();
+				const { trash } = moveThreadOps(ctx.mailbox(), knownRows(ids));
+				// In Trash (or on trashed rows) `#` does nothing; Restore is a deliberate click.
+				if (trash !== 'trash') return;
+				return listOp(trash, ids);
 			}
 		},
 		{

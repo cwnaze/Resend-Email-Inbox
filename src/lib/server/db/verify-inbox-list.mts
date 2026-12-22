@@ -874,6 +874,30 @@ equal('mark unread sends only the read', threadsChangedBy('markUnread', picked),
 equal('archive sends every id', threadsChangedBy('archive', picked), ['a', 'b', 'c']);
 equal('inbox moves', moveThreadOps('inbox'), { archive: 'archive', trash: 'trash' });
 equal('archive moves', moveThreadOps('archive'), { archive: 'unarchive', trash: 'trash' });
+// An `in:` search mixes mailboxes under ?box=inbox: the threads' own state wins.
+const trashedRow = { isArchived: false, isTrashed: true };
+const archivedRow = { isArchived: true, isTrashed: false };
+const inboxRow = { isArchived: false, isTrashed: false };
+equal('a trashed row in an inbox search restores', moveThreadOps('inbox', [trashedRow]), {
+	archive: null,
+	trash: 'restore'
+});
+equal('an archived row in an inbox search moves to Inbox', moveThreadOps('inbox', [archivedRow]), {
+	archive: 'unarchive',
+	trash: 'trash'
+});
+equal('a mixed selection gets the ordinary pair', moveThreadOps('trash', [trashedRow, inboxRow]), {
+	archive: 'archive',
+	trash: 'trash'
+});
+equal(
+	'narrowing: trashing a mixed selection sends only the untrashed',
+	threadsChangedBy('trash', [
+		{ id: 'a', isRead: true, isStarred: false, ...trashedRow },
+		{ id: 'b', isRead: true, isStarred: false, ...inboxRow }
+	]),
+	['b']
+);
 equal('trash moves', moveThreadOps('trash'), { archive: null, trash: 'restore' });
 equal('recipient, one', recipientLabel(['a@example.com']), 'a@example.com');
 equal(

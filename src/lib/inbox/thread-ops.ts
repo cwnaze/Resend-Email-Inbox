@@ -108,7 +108,19 @@ export function threadActionSearch(
  * wins). Takes the mailbox as a plain string so this module stays free of
  * imports.
  */
-export function moveThreadOps(mailbox: string): { archive: ThreadOp | null; trash: ThreadOp } {
+export function moveThreadOps(
+	mailbox: string,
+	threads: readonly { isArchived: boolean; isTrashed: boolean }[] = []
+): { archive: ThreadOp | null; trash: ThreadOp } {
+	// The threads' own state wins over the page's mailbox: an `in:` search shows
+	// another mailbox's threads (`in:trash`, `in:anywhere`) under `?box=inbox`. Ops
+	// follow what every one of them is; a mix gets the ordinary pair, and
+	// `threadsChangedBy` then sends each op only to the threads it changes.
+	const all = (test: (t: { isArchived: boolean; isTrashed: boolean }) => boolean) =>
+		threads.length > 0 && threads.every(test);
+	if (all((t) => t.isTrashed)) return { archive: null, trash: 'restore' };
+	if (all((t) => t.isArchived)) return { archive: 'unarchive', trash: 'trash' };
+	if (threads.length > 0) return { archive: 'archive', trash: 'trash' };
 	if (mailbox === 'trash') return { archive: null, trash: 'restore' };
 	if (mailbox === 'archive') return { archive: 'unarchive', trash: 'trash' };
 	return { archive: 'archive', trash: 'trash' };

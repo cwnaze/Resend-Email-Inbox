@@ -69,7 +69,7 @@
 	let mounted = $state(false);
 	onMount(() => (mounted = true));
 
-	const moves = $derived(moveThreadOps(mailbox));
+	const moves = $derived(moveThreadOps(mailbox, mounted ? threadSelection.threads : []));
 	const ops = $derived(
 		[moves.archive, moves.trash, 'markRead', 'markUnread', 'star', 'unstar'].filter(
 			(op): op is ThreadOp => op !== null
