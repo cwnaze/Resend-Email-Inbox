@@ -117,7 +117,7 @@ For any story that changes UI, verify it in a real browser against `npm run dev:
 3. Exercise the change, including its empty, error and narrow-screen states
 4. Capture screenshots into the demo with `showboat image`
 
-If no browser tool is available, say so in the progress report: the story then needs manual browser verification before it can pass.
+If no browser tool is available, the story is **Blocked** (see Stop Condition): leave it `passes: false`, leave its PR open and unmerged, say in the PR and the report that it needs manual browser verification, and end the run there. Don't move on to the next story: step 4 would pick this one again, and later stories may build on it.
 
 ## Stop Condition
 
