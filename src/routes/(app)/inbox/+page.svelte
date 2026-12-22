@@ -39,6 +39,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import type { PageData } from './$types';
+	import { untrack } from 'svelte';
 	import { live } from '$lib/inbox/live.svelte';
 	import { threadSelection } from '$lib/inbox/selection.svelte';
 	import { LIST_THROUGH_PARAM } from '$lib/inbox/params';
@@ -50,7 +51,9 @@
 	// so while either exists the list is held and new mail waits behind the "N new" bar.
 	$effect(() => {
 		if (threadSelection.count === 0 && !page.url.searchParams.has(LIST_THROUGH_PARAM)) return;
-		return live.holdList();
+		// `untrack`: holdList reads and writes `live.holds`, which must not become a dependency
+		// of this effect (it would re-run itself forever).
+		return untrack(() => live.holdList());
 	});
 
 	// An empty list means something different under a search or a filter than in
