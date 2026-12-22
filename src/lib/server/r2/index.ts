@@ -7,6 +7,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { env } from '$env/dynamic/private';
+import { r2Endpoint } from './endpoint';
 
 function requireEnv(
 	name: 'R2_ACCOUNT_ID' | 'R2_ACCESS_KEY_ID' | 'R2_SECRET_ACCESS_KEY' | 'R2_BUCKET_NAME'
@@ -28,7 +29,8 @@ const bucketName = requireEnv('R2_BUCKET_NAME');
 // not a stored public URL.
 const client = new S3Client({
 	region: 'auto',
-	endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+	// Cloudflare R2, or the local fake under `npm run dev:local` (see ./endpoint.ts).
+	...r2Endpoint(accountId, env.R2_ENDPOINT),
 	credentials: {
 		accessKeyId,
 		secretAccessKey

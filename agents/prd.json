@@ -527,6 +527,21 @@
       "priority": 35,
       "passes": true,
       "notes": "Already satisfied before this story: US-H01's RecipientField.svelte (the same component mounted for both To and Cc) over suggestContacts, fed by listContactsForSuggestions; US-I01-I03 supplied the contacts worth suggesting. No source change — the branch is the verification, docs/demos/US-I04.md."
-    }
+    },
+		{
+			"id": "US-K01",
+			"title": "Local dev with no real credentials",
+			"description": "As the app owner on a machine without the production keys, I want one command that runs the whole app locally against stand-ins, so I can build and test features without rotating or copying real credentials and without touching production.",
+			"acceptanceCriteria": [
+				"npm run dev:local starts the app with a local libSQL database, an in-repo fake R2 and an in-repo fake Resend, all on loopback, with no real credentials",
+				"Sign-in works with the login code printed to the terminal; sent mail is recorded locally and never sent",
+				"npm run dev:deliver delivers a message (with attachments) through a Svix-signed email.received webhook, exercising the real inbound path",
+				"R2_ENDPOINT is honoured only for loopback URLs; production behaviour is unchanged when it is unset",
+				"Typecheck passes"
+			],
+			"priority": 36,
+			"passes": true,
+			"notes": "Fake servers in scripts/dev-local (no new dependencies). Endpoint choice in src/lib/server/r2/endpoint.ts, shared by the app, the seeder, set-cors.mts and verify.mts. See docs/notes/infrastructure.md and docs/demos/US-K01.md."
+		}
   ]
 }

@@ -12,6 +12,9 @@ node_modules
 .DS_Store
 Thumbs.db
 
+# Local dev state (npm run dev:local): database, fake R2 objects, fake Resend mail, webhook secret
+/.dev/
+
 # Env
 .env
 .env.*
