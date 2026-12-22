@@ -29,6 +29,7 @@
 	import FilterTabs from './FilterTabs.svelte';
 	import SearchBox from './SearchBox.svelte';
 	import ConfirmAction from './ConfirmAction.svelte';
+	import NewMailBar from './NewMailBar.svelte';
 	import { mailboxEmptyCopy, mailboxHeadingSplit, mailboxLabel } from '$lib/inbox/mailbox';
 	import { threadActionSearch } from '$lib/inbox/thread-ops';
 	import { toast } from '$lib/components/toast.svelte';
@@ -81,6 +82,11 @@
 		};
 </script>
 
+<svelte:head>
+	<!-- The live inbox (US-M08) puts the unread count in front: "(3) Inbox". -->
+	<title>{data.mailbox === 'inbox' ? 'Inbox' : `${label} — Inbox`}</title>
+</svelte:head>
+
 <!--
 	Capped and centered while the list has the full pane to itself, on a raised plate over the
 	contour field. The cap stops applying if the deferred list/detail split (see above) ever moves
@@ -126,6 +132,9 @@
 				{/if}
 			</div>
 		</div>
+
+		<!-- "N new messages [Show]" when new mail couldn't be put in place under the owner (US-M08). -->
+		<NewMailBar />
 
 		{#if data.threads.length === 0}
 			<div class="flex flex-1 items-center justify-center p-8">

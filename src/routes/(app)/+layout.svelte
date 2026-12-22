@@ -32,6 +32,9 @@
 	} from '$lib/inbox/mailbox';
 	// Compose's one-shot notice after a send or discard (US-M03), shown through the shared toast.
 	import SentToast from './compose/SentToast.svelte';
+	// The live inbox (US-M08): polling, the tab title and favicon badge, new-mail notices.
+	import LiveMail from './LiveMail.svelte';
+	import { live } from '$lib/inbox/live.svelte';
 	import type { LayoutData } from './$types';
 
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
@@ -65,8 +68,11 @@
 		section === 'mail' ? parseMailbox(page.url.searchParams.get(MAILBOX_PARAM)) : null
 	);
 
-	// Page data overrides layout data, so the thread view's post-mark-read recount wins here.
-	const inboxUnread = $derived((page.data.mailboxCounts ?? data.mailboxCounts)?.inboxUnread ?? 0);
+	// Page data overrides layout data, so the thread view's post-mark-read recount wins here. Once
+	// the live inbox (US-M08) has a number, from a load or a poll, whichever came last, it wins.
+	const inboxUnread = $derived(
+		live.inboxUnread ?? (page.data.mailboxCounts ?? data.mailboxCounts)?.inboxUnread ?? 0
+	);
 </script>
 
 <div class="flex h-dvh min-w-0 flex-col text-text-primary">
@@ -174,6 +180,7 @@
 </div>
 
 <SentToast flash={data.composeFlash} />
+<LiveMail />
 
 <style>
 	.nav {

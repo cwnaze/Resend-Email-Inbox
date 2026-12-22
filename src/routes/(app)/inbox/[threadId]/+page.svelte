@@ -15,6 +15,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import ThreadMessage from './ThreadMessage.svelte';
 	import ConfirmAction from '../ConfirmAction.svelte';
+	import NewInThreadNotice from './NewInThreadNotice.svelte';
 	import { plate } from '$lib/ascii/plate';
 	import { mailboxLabel, mailboxSearch } from '$lib/inbox/mailbox';
 	import { THREAD_ID_FIELD, threadActionSearch, type ThreadOp } from '$lib/inbox/thread-ops';
@@ -119,6 +120,9 @@
 			{/if}
 		</div>
 	</header>
+
+	<!-- "1 new message in this conversation [Show]" (US-M08): never refreshed under the reader. -->
+	<NewInThreadNotice threadId={data.threadId} shown={data.messages.length} />
 
 	{#each data.messages as message (message.id)}
 		<ThreadMessage threadId={data.threadId} {message} />

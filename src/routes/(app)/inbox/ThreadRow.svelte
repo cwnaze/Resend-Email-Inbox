@@ -16,6 +16,7 @@
 	import type { ResolvedPathname } from '$app/types';
 	import type { SubmitFunction } from '@sveltejs/kit';
 	import { relativeTime } from '$lib/inbox/format';
+	import { clock } from '$lib/inbox/live.svelte';
 	import { mailboxSearch, type Mailbox } from '$lib/inbox/mailbox';
 	import { THREAD_ID_FIELD, threadActionSearch } from '$lib/inbox/thread-ops';
 	import { enhanceThreadOp } from '$lib/inbox/thread-action-client';
@@ -39,9 +40,9 @@
 		mailbox: Mailbox;
 	} = $props();
 
-	// Recomputed on render rather than ticked on a timer: a relative label this
-	// coarse ("2h ago") does not need a per-second interval for every row.
-	const timestamp = $derived(relativeTime(thread.lastMessageAt));
+	// Ticks on the live inbox's shared 30s clock (US-M08), one timer for the whole
+	// list rather than one per row, and stopped while the tab is hidden.
+	const timestamp = $derived(relativeTime(thread.lastMessageAt, clock.now));
 
 	const href = $derived(
 		`${resolve('/(app)/inbox/[threadId]', { threadId: thread.id })}${mailboxSearch(mailbox)}` as ResolvedPathname
