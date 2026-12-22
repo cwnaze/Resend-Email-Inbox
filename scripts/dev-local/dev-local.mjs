@@ -16,7 +16,17 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createFakeR2 } from './fake-r2.mjs';
 import { createFakeResend } from './fake-resend.mjs';
-import { devDir, envFilesPresent, localEnv, portsFile, resolvePorts, root } from './env.mjs';
+import net from 'node:net';
+import {
+	devDir,
+	envFilesPresent,
+	localEnv,
+	pidAlive,
+	portsFile,
+	readPortsRecord,
+	resolvePorts,
+	root
+} from './env.mjs';
 
 const args = process.argv.slice(2);
 const ports = resolvePorts({ fromRecord: false });
@@ -41,7 +51,7 @@ fs.mkdirSync(dev, { recursive: true });
 // Seeded only once it has succeeded: drizzle-kit creates the db file before the seed runs, so the
 // file's existence alone would skip the seed for good after a failed first start.
 const seededMarker = path.join(dev, 'seeded');
-const env = localEnv(ports);
+const env = localEnv(ports, { createSecret: true });
 const webhookSecret = env.RESEND_INBOUND_WEBHOOK_SECRET;
 const bin = (name) => path.join(root, 'node_modules', '.bin', name);
 // Async on purpose: the fakes answer from this process's event loop, and the seed uploads to
@@ -87,10 +97,28 @@ const app = spawn(
 		stdio: 'inherit'
 	}
 );
-// Recorded only once both fakes are listening and Vite has been started (with --strictPort it
-// exits at once if its port is taken, and the exit hook below removes the record again), so a
-// second launch that fails never overwrites the record of the one that is running.
-fs.writeFileSync(portsFile, JSON.stringify({ pid: process.pid, ...ports }));
+// Recorded only once Vite answers on its port, and never over the record of another dev:local
+// that is still alive: a second launch, failed or not, leaves the running one's record alone.
+const appListening = () =>
+	new Promise((ok) => {
+		const s = net.connect(APP_PORT, '127.0.0.1');
+		s.once('connect', () => (s.destroy(), ok(true)));
+		s.once('error', () => ok(false));
+	});
+(async () => {
+	for (let i = 0; i < 120 && app.exitCode === null; i++) {
+		if (await appListening()) {
+			const other = readPortsRecord();
+			if (other && other.pid !== process.pid && pidAlive(other.pid))
+				console.warn(
+					`.dev/ports.json belongs to another running dev:local (pid ${other.pid}); left as is.`
+				);
+			else fs.writeFileSync(portsFile, JSON.stringify({ pid: process.pid, ...ports }));
+			return;
+		}
+		await new Promise((r) => setTimeout(r, 500));
+	}
+})();
 console.log(`
   Local inbox:  http://localhost:${APP_PORT}
   Sign in:      press "Send me a code"; the code is printed here (the seeded demo code 123456 also works once)

@@ -35,9 +35,16 @@ if (found.length)
 	console.warn(
 		`Note: ${found.join(', ')} present but not loaded; dev:run sets every variable itself.`
 	);
+let env;
+try {
+	env = localEnv(resolvePorts({ fromRecord: true }));
+} catch (e) {
+	console.error(`dev:run: ${e.message}`);
+	process.exit(1);
+}
 const child = spawn(argv[0], argv.slice(1), {
 	cwd: root,
-	env: localEnv(resolvePorts({ fromRecord: true })),
+	env,
 	stdio: 'inherit'
 });
 child.on('error', (e) => {

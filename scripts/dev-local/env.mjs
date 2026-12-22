@@ -26,7 +26,16 @@ export function resolvePorts({ fromRecord }) {
 		resend: Number(process.env.FAKE_RESEND_PORT || 9820)
 	};
 }
-function readPortsRecord() {
+// Alive and ours: EPERM means the pid now belongs to another user's process, so it isn't ours.
+export function pidAlive(pid) {
+	try {
+		process.kill(pid, 0);
+		return true;
+	} catch {
+		return false;
+	}
+}
+export function readPortsRecord() {
 	let rec;
 	try {
 		rec = JSON.parse(fs.readFileSync(portsFile, 'utf8'));
@@ -37,12 +46,7 @@ function readPortsRecord() {
 		(k) => Number.isInteger(rec?.[k]) && rec[k] > 0 && rec[k] < 65536
 	);
 	if (!valid || !Number.isInteger(rec.pid)) return null;
-	try {
-		process.kill(rec.pid, 0);
-	} catch (e) {
-		if (e.code === 'ESRCH') return null; // that dev:local is gone
-	}
-	return rec;
+	return pidAlive(rec.pid) ? rec : null;
 }
 export const isLoopbackUrl = (u) => {
 	try {
@@ -57,8 +61,12 @@ export const dbFile = path.join(devDir, 'local.db');
 export const ENV_FILES = ['.env', '.env.local', '.env.development', '.env.development.local'];
 export const envFilesPresent = () => ENV_FILES.filter((f) => fs.existsSync(path.join(root, f)));
 
-export function webhookSecret() {
+// Only the launcher creates the secret. Anyone else (dev:run) reads the one the running app and
+// fake Resend already hold, so a missing file is an error, never a fresh secret they don't know.
+export function webhookSecret({ create = false } = {}) {
 	const f = path.join(devDir, 'webhook-secret');
+	if (!create && !fs.existsSync(f))
+		throw new Error('No .dev/webhook-secret: start `npm run dev:local` first.');
 	fs.mkdirSync(devDir, { recursive: true });
 	if (!fs.existsSync(f))
 		fs.writeFileSync(f, `whsec_${crypto.randomBytes(24).toString('base64')}`, { mode: 0o600 });
@@ -72,7 +80,7 @@ export function webhookSecret() {
 const DROP =
 	/^(TURSO_|LIBSQL_|DATABASE_URL$|R2_|AWS_|CLOUDFLARE_|CF_|RESEND_|SVIX_|AUTH_|CONTACT_|VERCEL|GOOGLE_APPLICATION_CREDENTIALS$)/;
 
-export function localEnv(ports) {
+export function localEnv(ports, { createSecret = false } = {}) {
 	const inherited = Object.fromEntries(Object.entries(process.env).filter(([k]) => !DROP.test(k)));
 	return {
 		...inherited,
@@ -92,7 +100,7 @@ export function localEnv(ports) {
 		WEBHOOK_BASE_URL: isLoopbackUrl(process.env.WEBHOOK_BASE_URL)
 			? process.env.WEBHOOK_BASE_URL
 			: `http://127.0.0.1:${ports.app}`,
-		RESEND_INBOUND_WEBHOOK_SECRET: webhookSecret(),
+		RESEND_INBOUND_WEBHOOK_SECRET: webhookSecret({ create: createSecret }),
 		CONTACT_ALLOWED_ORIGINS: `http://localhost:${ports.app},http://127.0.0.1:${ports.app}`
 	};
 }

@@ -151,13 +151,16 @@ if (!apiKey || !tursoUrl || !tursoToken) {
 			sql: 'select thread_id from emails where message_id = ?',
 			args: [received.message_id]
 		});
-		// Attachments before their email: `attachments.email_id` is an FK too, and a
-		// message delivered with an attachment (any `npm run dev:deliver --attach`)
-		// would otherwise make this delete fail.
-		await turso.execute({
-			sql: 'delete from attachments where email_id in (select id from emails where message_id = ?)',
-			args: [received.message_id]
-		});
+		// Attachments before their email (`attachments.email_id` is an FK), but only on the local
+		// database (`npm run dev:run`, US-K01), where every row is test data. Against production the
+		// newest received email is a real one: there the FK failing is what keeps this cleanup from
+		// deleting a real message with attachments, so it is left to fail.
+		if (tursoUrl?.startsWith('file:')) {
+			await turso.execute({
+				sql: 'delete from attachments where email_id in (select id from emails where message_id = ?)',
+				args: [received.message_id]
+			});
+		}
 		await turso.execute({
 			sql: 'delete from emails where message_id = ?',
 			args: [received.message_id]
