@@ -22,6 +22,9 @@ export function withListParam(
 	value: string | null
 ): string {
 	const params = new URLSearchParams(current);
+	// Any change to what the list shows starts it again from the newest thread
+	// (US-M05): a `?through=` cursor from one search means nothing in another.
+	if (param !== LIST_THROUGH_PARAM) params.delete(LIST_THROUGH_PARAM);
 	if (value === null || value === '') {
 		params.delete(param);
 	} else {
@@ -29,4 +32,39 @@ export function withListParam(
 	}
 	const search = params.toString();
 	return search === '' ? '' : `?${search}`;
+}
+
+// ---------------------------------------------------------------------------
+// Keyset paging (US-M05)
+// ---------------------------------------------------------------------------
+
+/**
+ * `?through=<cursor>`: show every thread from the newest down to and including
+ * the one the cursor names, **plus one more page** after it. "Load more" is a
+ * plain link that sets it to the current last row, so the URL always describes
+ * the whole list on screen: a refresh, an invalidation after a thread action
+ * and a back-navigation all reproduce it, and with JS off the link still works.
+ */
+export const LIST_THROUGH_PARAM = 'through';
+
+/** A position in the list's `last_message_at desc, id desc` order. */
+export type ListCursor = { lastMessageAt: number; id: string };
+
+export function encodeListCursor(cursor: ListCursor): string {
+	return `${cursor.lastMessageAt}.${cursor.id}`;
+}
+
+/**
+ * Narrows an untrusted `?through=` value; anything malformed is "no cursor"
+ * (the first page) rather than a 400, like every other list param.
+ */
+export function parseListCursor(value: string | null | undefined): ListCursor | null {
+	const match = /^(\d{1,15})\.([A-Za-z0-9-]{1,64})$/.exec(value ?? '');
+	if (!match) return null;
+	return { lastMessageAt: Number(match[1]), id: match[2] };
+}
+
+/** The `search` string for "Load more": the current params plus the new cursor. */
+export function loadMoreSearch(current: URLSearchParams, last: ListCursor): string {
+	return withListParam(current, LIST_THROUGH_PARAM, encodeListCursor(last));
 }

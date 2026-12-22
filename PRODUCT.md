@@ -23,13 +23,13 @@ It is the owner's own mail client, built on their own domain and infrastructure,
 ## Operating Context
 
 - Login is one button: a six-digit code is emailed to a fixed address, and there is no password or email field.
-- Day to day: scan the thread list (All / Unread / Read, search by subject or sender), open a thread, read sanitized HTML mail in a sandboxed frame with remote images blocked until allowed, download attachments, reply, forward, compose with attachments (uploaded straight to R2), and keep a contacts list that fills itself from inbound mail.
+- Day to day: scan the thread list (All / Unread / Read, search with operators), open a thread, read sanitized HTML mail in a sandboxed frame with remote images blocked until allowed, download attachments, reply, forward, compose with attachments (uploaded straight to R2), and keep a contacts list that fills itself from inbound mail.
 - Desktop and phone browsers, any time of day _(inferred)_.
 
 ## Capabilities and Constraints
 
 - SvelteKit (Svelte 5 runes), Tailwind CSS v4 with CSS-first `@theme` tokens in `src/routes/layout.css`, deployed on Vercel from `main`.
-- No full-text body search (subject and sender only), one receiving address, no multi-user anything.
+- Search covers subject, sender, recipients and body text with Gmail-style operators (US-M05); one receiving address, no multi-user anything.
 - Email bodies are third-party HTML rendered inside a sandboxed `srcdoc` iframe with its own CSP: the app's styling stops at the frame.
 - Everything mutating under `(app)/` checks the session itself; links go through `resolve()`; see `CLAUDE.md` for the full contract.
 

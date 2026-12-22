@@ -19,10 +19,12 @@
 	import { mailboxSearch, type Mailbox } from '$lib/inbox/mailbox';
 	import { THREAD_ID_FIELD, threadActionSearch } from '$lib/inbox/thread-ops';
 	import { enhanceThreadOp } from '$lib/inbox/thread-action-client';
+	import Highlight from './Highlight.svelte';
 
 	let {
 		thread,
-		mailbox
+		mailbox,
+		highlight = { subject: [], snippet: [] }
 	}: {
 		thread: {
 			id: string;
@@ -37,6 +39,8 @@
 		};
 		/** The mailbox the list shows; rides on the thread link so Back returns here (US-M01). */
 		mailbox: Mailbox;
+		/** The active search's terms to mark in the subject and snippet (US-M05). */
+		highlight?: { subject: readonly string[]; snippet: readonly string[] };
 	} = $props();
 
 	// Recomputed on render rather than ticked on a timer: a relative label this
@@ -127,12 +131,12 @@
 					? 'text-text-muted'
 					: 'font-medium text-text-primary'}"
 			>
-				{thread.subject}
+				<Highlight text={thread.subject} terms={highlight.subject} />
 			</p>
 
 			{#if thread.snippet}
 				<p class="mt-1 truncate text-xs text-text-muted stretch-condensed">
-					{thread.snippet}
+					<Highlight text={thread.snippet} terms={highlight.snippet} />
 				</p>
 			{/if}
 		</div>

@@ -28,9 +28,11 @@
 	import ThreadRow from './ThreadRow.svelte';
 	import FilterTabs from './FilterTabs.svelte';
 	import SearchBox from './SearchBox.svelte';
+	import LoadMore from './LoadMore.svelte';
 	import ConfirmAction from './ConfirmAction.svelte';
 	import { mailboxEmptyCopy, mailboxHeadingSplit, mailboxLabel } from '$lib/inbox/mailbox';
 	import { threadActionSearch } from '$lib/inbox/thread-ops';
+	import { parseInboxSearch } from '$lib/inbox/search';
 	import { toast } from '$lib/components/toast.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import type { SubmitFunction } from '@sveltejs/kit';
@@ -46,9 +48,13 @@
 	function emptyStateCopy(query: string, filter: PageData['filter'], mailbox: PageData['mailbox']) {
 		const where = mailboxLabel(mailbox);
 		if (query !== '') {
+			// An `in:` operator searched somewhere other than this page's mailbox (US-M05).
+			if (parseInboxSearch(query).mailbox !== null) {
+				return { message: 'No matching threads', subCopy: `Nothing matches “${query}”.` };
+			}
 			return {
 				message: 'No matching threads',
-				subCopy: `Nothing in ${where} matches “${query}” in a subject or sender.`
+				subCopy: `Nothing in ${where} matches “${query}”. Try fewer words, or in:anywhere to search every mailbox.`
 			};
 		}
 		if (filter === 'unread') {
@@ -99,7 +105,7 @@
 				{/key}
 			</h1>
 			<p class="flex gap-3 text-xs text-text-muted">
-				<span>{data.threads.length} {data.threads.length === 1 ? 'thread' : 'threads'}</span>
+				<span>{data.total} {data.total === 1 ? 'thread' : 'threads'}</span>
 				{#if unread > 0}
 					<span class="font-semibold text-accent"
 						><span aria-hidden="true">* </span>{unread} unread</span
@@ -109,7 +115,12 @@
 		</header>
 
 		<div class="border-y border-border bg-sunken/60">
-			<SearchBox query={data.query} filter={data.filter} mailbox={data.mailbox} />
+			<SearchBox
+				query={data.query}
+				filter={data.filter}
+				mailbox={data.mailbox}
+				total={data.total}
+			/>
 			<div class="flex flex-wrap items-center justify-between gap-x-3">
 				<FilterTabs current={data.filter} />
 				{#if data.mailbox === 'trash' && data.threads.length > 0}
@@ -135,10 +146,18 @@
 			<ul class="flex flex-col">
 				{#each data.threads as thread (thread.id)}
 					<li>
-						<ThreadRow {thread} mailbox={data.mailbox} />
+						<ThreadRow {thread} mailbox={data.mailbox} highlight={data.highlight} />
 					</li>
 				{/each}
 			</ul>
+			<!-- US-M05: paging lives at the list's foot (see LoadMore.svelte). -->
+			<LoadMore
+				shown={data.threads.length}
+				total={data.total}
+				hasMore={data.hasMore}
+				capped={data.capped}
+				last={data.threads.at(-1)}
+			/>
 		{/if}
 	</section>
 </div>

@@ -7,40 +7,86 @@
 import { resolve } from '$app/paths';
 import type { Actions, PageServerLoad } from './$types';
 import { db } from '$lib/server/db';
-import { listInboxThreads } from '$lib/server/db/inbox';
-import { bodySnippet, senderLabel } from '$lib/inbox/format';
+import {
+	INBOX_MAX_LOADED,
+	INBOX_PAGE_SIZE,
+	countInboxThreads,
+	listInboxThreads
+} from '$lib/server/db/inbox';
+import { bodyPlainText, bodySnippet, senderLabel } from '$lib/inbox/format';
 import { INBOX_FILTER_PARAM, parseInboxFilter } from '$lib/inbox/filter';
-import { INBOX_SEARCH_PARAM, parseInboxQuery } from '$lib/inbox/search';
+import {
+	INBOX_SEARCH_PARAM,
+	matchSnippet,
+	parseInboxQuery,
+	parseInboxSearch,
+	searchHighlightTerms
+} from '$lib/inbox/search';
+import { LIST_THROUGH_PARAM, parseListCursor } from '$lib/inbox/params';
 import { MAILBOX_PARAM, mailboxSearch, parseMailbox } from '$lib/inbox/mailbox';
 import { threadActions } from '$lib/server/inbox/thread-actions';
 
 export const load: PageServerLoad = async ({ url }) => {
-	// The URL is the single source of truth for the filter (US-F03) and the
-	// search query (US-F04), so a refresh, a back-navigation and a shared link
-	// all reproduce the same view. Both narrow the query server-side (FR-2) —
+	// The URL is the single source of truth for the filter (US-F03), the
+	// search query (US-F04/M05) and how far down the list is loaded (US-M05's
+	// `?through=`), so a refresh, a back-navigation and a shared link all
+	// reproduce the same view. Everything narrows the query server-side (FR-2) —
 	// never by hiding rows the client already received.
 	const filter = parseInboxFilter(url.searchParams.get(INBOX_FILTER_PARAM));
 	const query = parseInboxQuery(url.searchParams.get(INBOX_SEARCH_PARAM));
 	const mailbox = parseMailbox(url.searchParams.get(MAILBOX_PARAM));
-	const rows = await listInboxThreads(db, { mailbox, filter, query });
+	const through = parseListCursor(url.searchParams.get(LIST_THROUGH_PARAM));
+	const scope = { mailbox, filter, query };
+
+	// "Load more" (US-M05): everything down to the cursor, plus one page after it
+	// (one row extra, to know whether there is a page after that). Two calls to
+	// the one-query list, in parallel, and the count beside them.
+	const [head, tail, total] = await Promise.all([
+		through
+			? listInboxThreads(db, { ...scope, through, limit: INBOX_MAX_LOADED })
+			: Promise.resolve([]),
+		listInboxThreads(db, { ...scope, olderThan: through ?? undefined, limit: INBOX_PAGE_SIZE + 1 }),
+		countInboxThreads(db, scope)
+	]);
+	// A list loaded past the cap stops growing: the head is the newest
+	// `INBOX_MAX_LOADED` rows, and the page after the cursor is not shown,
+	// because it would not join up with them.
+	const capped = head.length >= INBOX_MAX_LOADED;
+	const rows = capped ? head : [...head, ...tail.slice(0, INBOX_PAGE_SIZE)];
+	const hasMore = !capped && tail.length > INBOX_PAGE_SIZE;
+
+	const search = parseInboxSearch(query);
+	const subjectTerms = searchHighlightTerms(search, 'subject');
+	const snippetTerms = searchHighlightTerms(search, 'snippet');
 
 	// The snippet is derived server-side so the (potentially large) HTML body
-	// never has to cross the wire just to render one preview line.
+	// never has to cross the wire just to render one preview line. Under a
+	// search it is moved to the first hit in the body, if there is one.
 	return {
 		mailbox,
 		filter,
 		query,
-		threads: rows.map((row) => ({
-			id: row.threadId,
-			subject: row.subject,
-			sender: senderLabel(row.fromName, row.fromEmail),
-			senderEmail: row.fromEmail,
-			snippet: bodySnippet(row.bodyText, row.bodyHtml),
-			messageCount: row.messageCount,
-			isRead: row.isRead,
-			isStarred: row.isStarred,
-			lastMessageAt: row.lastMessageAt
-		}))
+		total,
+		hasMore,
+		capped,
+		highlight: { subject: subjectTerms, snippet: snippetTerms },
+		threads: rows.map((row) => {
+			const snippet = bodySnippet(row.bodyText, row.bodyHtml);
+			return {
+				id: row.threadId,
+				subject: row.subject,
+				sender: senderLabel(row.fromName, row.fromEmail),
+				senderEmail: row.fromEmail,
+				snippet:
+					snippetTerms.length === 0
+						? snippet
+						: matchSnippet(bodyPlainText(row.bodyText, row.bodyHtml), snippetTerms, snippet),
+				messageCount: row.messageCount,
+				isRead: row.isRead,
+				isStarred: row.isStarred,
+				lastMessageAt: row.lastMessageAt
+			};
+		})
 	};
 };
 

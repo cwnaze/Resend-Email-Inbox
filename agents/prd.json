@@ -610,6 +610,24 @@
       "priority": 40,
       "passes": true,
       "notes": "SentToast.svelte lives in src/routes/(app)/compose/ on purpose: a shared toast component is being built concurrently in src/lib/components/ and should absorb it. The Drafts nav link was placed after Contacts pending the merge with the Inbox/Starred/Sent/Archive/Trash nav work."
+    },
+    {
+      "id": "US-M05",
+      "title": "Real email search (operators, body text) and keyset paging with Load more",
+      "description": "As the owner, I want to search my mail the way I search Gmail (by sender, recipient, subject, attachment, state, mailbox, date and body text) and page past the first 50 threads, so I can find any message I have kept.",
+      "acceptanceCriteria": [
+        "The search box accepts from:, to: (To or Cc), subject:, has:attachment, is:unread, is:read, is:starred, in:inbox|starred|sent|archive|trash|anywhere, before:YYYY-MM-DD, after:YYYY-MM-DD, quoted phrases, and bare words matching subject, sender, recipients and body text",
+        "Parsing is a pure function (parseInboxSearch in lib/inbox/search.ts); a malformed operator is searched as literal text rather than dropped; covered by verify-inbox-list.mts",
+        "listInboxThreads stays one query; every term is a predicate over the thread's visible (non-deleted) emails, inside the same where as mailbox and filter",
+        "A small operator hint under the search box opens a legend whose entries type the operator into the box",
+        "With a search active, an 'N results for <q> in <mailbox> [Clear]' line is announced as a status; matched terms are highlighted in the subject and snippet, and the snippet moves to the first body hit",
+        "Keyset pagination on (last_message_at, id): a Load more link at the list's foot (?through=<cursor>) appends the next page without a full reload or scroll jump, shows 'N of total', keeps the list reproducible on refresh, and any list-param change resets it",
+        "Works at 1440 and 375 with no horizontal overflow, both themes, and with JS off",
+        "npm run check and npm run lint pass"
+      ],
+      "priority": 41,
+      "passes": true,
+      "notes": "ThreadRow.svelte got only an optional `highlight` prop and two <Highlight> substitutions. Dates are UTC days. HTML-only bodies are searched as markup."
     }
   ]
 }

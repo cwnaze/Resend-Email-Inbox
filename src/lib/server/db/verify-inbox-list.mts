@@ -25,7 +25,12 @@ import {
 } from './emails.js';
 import { getThreadAttachment, listAttachmentsForEmails } from './attachments.js';
 import { attachmentContentDisposition, downloadContentType } from '../inbox/download.js';
-import { inboxSearchLikePattern, listInboxThreads, mailboxCounts } from './inbox.js';
+import {
+	countInboxThreads,
+	inboxSearchLikePattern,
+	listInboxThreads,
+	mailboxCounts
+} from './inbox.js';
 import {
 	archiveThreads,
 	deleteThreadsForever,
@@ -50,7 +55,22 @@ import {
 	senderLabel
 } from '../../inbox/format.js';
 import { inboxFilterSearch, parseInboxFilter } from '../../inbox/filter.js';
-import { inboxSearchSearch, parseInboxQuery } from '../../inbox/search.js';
+import {
+	highlightSegments,
+	inboxSearchSearch,
+	isEmptySearch,
+	matchSnippet,
+	parseInboxQuery,
+	parseInboxSearch,
+	parseSearchDate,
+	searchHighlightTerms
+} from '../../inbox/search.js';
+import {
+	encodeListCursor,
+	loadMoreSearch,
+	parseListCursor,
+	withListParam
+} from '../../inbox/params.js';
 import { BLOCKED_IMAGE_ATTR, buildEmailSrcdoc, restoreBlockedImages } from '../../inbox/srcdoc.js';
 import { prepareEmailHtml } from '../inbox/html.js';
 import { sanitizeEmailHtml } from '../inbound/sanitize.js';
@@ -295,6 +315,146 @@ equal('wraps in wildcards and lowercases', inboxSearchLikePattern('InVoice'), '%
 equal('escapes a literal percent', inboxSearchLikePattern('50%'), '%50\\%%');
 equal('escapes a literal underscore', inboxSearchLikePattern('a_b'), '%a\\_b%');
 equal('escapes the escape character itself', inboxSearchLikePattern('a\\b'), '%a\\\\b%');
+
+// ---------------------------------------------------------------------------
+// Pure: search operators and paging (US-M05)
+// ---------------------------------------------------------------------------
+
+console.log('parseInboxSearch');
+const parsed = (q: string) => parseInboxSearch(q);
+equal('bare words are text terms', parsed('invoice march').text, ['invoice', 'march']);
+equal('a quoted phrase is one term', parsed('"late fee" now').text, ['late fee', 'now']);
+equal('an unterminated quote runs to the end', parsed('"late fee').text, ['late fee']);
+equal('an empty phrase is ignored', parsed('""').text, []);
+equal('from: collects senders', parsed('from:ana from:bo').from, ['ana', 'bo']);
+equal('from: takes a quoted value', parsed('from:"Ana Lee" x').from, ['Ana Lee']);
+equal('…and the rest stays text', parsed('from:"Ana Lee" x').text, ['x']);
+equal('operator keys are case-insensitive', parsed('FROM:ana').from, ['ana']);
+equal('to: collects recipients', parsed('to:billing@').to, ['billing@']);
+equal('subject: collects subject terms', parsed('subject:invoice').subject, ['invoice']);
+equal('subject: with a phrase', parsed('subject:"march invoice"').subject, ['march invoice']);
+equal('has:attachment', parsed('has:attachment').hasAttachment, true);
+equal('has:attachments (plural) too', parsed('has:Attachments').hasAttachment, true);
+equal('is:unread', parsed('is:unread').read, 'unread');
+equal('is:read', parsed('is:read').read, 'read');
+equal('the last is: read state wins', parsed('is:read is:unread').read, 'unread');
+equal('is:starred', parsed('is:starred').starred, true);
+equal('in:trash', parsed('in:trash').mailbox, 'trash');
+equal('in:anywhere', parsed('in:Anywhere').mailbox, 'anywhere');
+equal('before: a valid day', parsed('before:2026-12-01').before, '2026-12-01');
+equal('after: accepts slashes and pads', parsed('after:2026/3/7').after, '2026-03-07');
+equal('an unknown in: is text', parsed('in:spam').text, ['in:spam']);
+equal('…and sets no mailbox', parsed('in:spam').mailbox, null);
+equal('an unknown is: is text', parsed('is:bogus').text, ['is:bogus']);
+equal('an unknown has: is text', parsed('has:pdf').text, ['has:pdf']);
+equal('an impossible date is text', parsed('before:2026-02-30').text, ['before:2026-02-30']);
+equal('a non-date is text', parsed('after:yesterday').text, ['after:yesterday']);
+equal('an unknown key is text', parsed('foo:bar').text, ['foo:bar']);
+equal('a URL is text, not an operator', parsed('https://x.test/a').text, ['https://x.test/a']);
+equal('a bare from: with no value is text', parsed('from:').text, ['from:']);
+equal('a quoted unknown operator is text without quotes', parsed('is:"bogus x"').text, [
+	'is:bogus x'
+]);
+equal('everything at once', parsed('from:ana "late fee" has:attachment in:archive x'), {
+	text: ['late fee', 'x'],
+	from: ['ana'],
+	to: [],
+	subject: [],
+	hasAttachment: true,
+	read: null,
+	starred: false,
+	mailbox: 'archive',
+	before: null,
+	after: null
+});
+equal('an empty query is an empty search', isEmptySearch(parsed('   ')), true);
+equal('an operator alone is not empty', isEmptySearch(parsed('is:starred')), false);
+
+console.log('parseSearchDate');
+equal('normalizes a valid day', parseSearchDate('2024-02-29'), '2024-02-29');
+equal('rejects Feb 29 in a common year', parseSearchDate('2025-02-29'), null);
+equal('rejects month 13', parseSearchDate('2026-13-01'), null);
+equal('rejects other shapes', parseSearchDate('12/01/2026'), null);
+
+console.log('searchHighlightTerms / highlightSegments');
+equal(
+	'subject terms include subject: values, longest first, lowercased, unique',
+	searchHighlightTerms(parsed('Inv subject:invoices inv from:ana'), 'subject'),
+	['invoices', 'inv']
+);
+equal(
+	'snippet terms are only text terms',
+	searchHighlightTerms(parsed('fee subject:invoice'), 'snippet'),
+	['fee']
+);
+equal('no terms, one plain segment', highlightSegments('Hello', []), [
+	{ text: 'Hello', match: false }
+]);
+equal('marks a case-insensitive match', highlightSegments('Re: Invoice #4', ['invoice']), [
+	{ text: 'Re: ', match: false },
+	{ text: 'Invoice', match: true },
+	{ text: ' #4', match: false }
+]);
+equal('marks every occurrence', highlightSegments('a b a', ['a']), [
+	{ text: 'a', match: true },
+	{ text: ' b ', match: false },
+	{ text: 'a', match: true }
+]);
+equal('merges overlapping terms', highlightSegments('invoices', ['invoice', 'voices']), [
+	{ text: 'invoices', match: true }
+]);
+equal(
+	'segments always rebuild the text',
+	highlightSegments('Late FEE, late fee', ['late fee'])
+		.map((seg) => seg.text)
+		.join(''),
+	'Late FEE, late fee'
+);
+equal('an empty term marks nothing', highlightSegments('abc', ['']), [
+	{ text: 'abc', match: false }
+]);
+
+console.log('matchSnippet');
+const longBody = `${'intro words '.repeat(30)}the late fee is due ${'tail '.repeat(40)}`;
+check(
+	'moves the preview to a hit deep in the body',
+	matchSnippet(longBody, ['late fee'], 'fallback').startsWith('…') &&
+		matchSnippet(longBody, ['late fee'], 'fallback').includes('the late fee is due'),
+	matchSnippet(longBody, ['late fee'], 'fallback')
+);
+equal(
+	'keeps the fallback when the hit is near the start',
+	matchSnippet('late fee', ['fee'], 'fb'),
+	'fb'
+);
+equal('keeps the fallback when nothing matches', matchSnippet(longBody, ['zzz'], 'fb'), 'fb');
+
+console.log('list cursor / withListParam');
+const cursor = { lastMessageAt: 1797948154549, id: '0b6f6d2e-6a3e-4f43-9a7b-6f3c5d2a1b00' };
+equal('a cursor round-trips', parseListCursor(encodeListCursor(cursor)), cursor);
+equal('a malformed cursor is no cursor', parseListCursor('abc'), null);
+equal('a missing cursor is no cursor', parseListCursor(null), null);
+equal('an injected cursor is no cursor', parseListCursor("1.x' or 1=1"), null);
+equal(
+	'load more keeps the list params',
+	loadMoreSearch(new URLSearchParams('box=archive&q=x'), cursor),
+	`?box=archive&q=x&through=${encodeURIComponent(encodeListCursor(cursor))}`
+);
+equal(
+	'changing the search drops the cursor',
+	inboxSearchSearch(new URLSearchParams('q=x&through=1.a'), 'y'),
+	'?q=y'
+);
+equal(
+	'changing the filter drops the cursor',
+	inboxFilterSearch(new URLSearchParams('through=1.a'), 'unread'),
+	'?filter=unread'
+);
+equal(
+	'setting the cursor itself keeps the others',
+	withListParam(new URLSearchParams('filter=read'), 'through', '2.b'),
+	'?filter=read&through=2.b'
+);
 
 // ---------------------------------------------------------------------------
 // Pure: prepareEmailHtml + the srcdoc builder (US-G02)
@@ -906,6 +1066,144 @@ try {
 	equal('a whitespace-only query is not a search', await found('   '), [
 		`${stamp} newer`,
 		`${stamp} multi`,
+		`${stamp} older`
+	]);
+
+	// -------------------------------------------------------------------------
+	// Search operators, body search, count and keyset paging (US-M05)
+	// -------------------------------------------------------------------------
+
+	console.log('listInboxThreads — operators (US-M05)');
+
+	equal('a bare word matches the body text', await found('second body'), [`${stamp} multi`]);
+	equal('a quoted phrase must appear together', await found('"newer body"'), []);
+	equal('…as markup, where the words are split by a tag', await found('<strong>body'), [
+		`${stamp} newer`
+	]);
+	equal('…but not the body of a soft-deleted email', await found('third body'), []);
+	equal('a bare word matches a Cc address', await found('cc-two@example.com'), [`${stamp} multi`]);
+	equal('from: matches only the sender', await found(`from:second ${stamp}`), [`${stamp} multi`]);
+	equal('from: does not match a recipient', await found(`from:cc-two ${stamp}`), []);
+	equal('to: matches a To address', await found(`to:other@example.com ${stamp}`), [
+		`${stamp} multi`
+	]);
+	equal('to: matches a Cc address', await found(`to:cc-one ${stamp}`), [`${stamp} multi`]);
+	equal('subject: matches a message subject', await found(`subject:"second in thread"`), [
+		`${stamp} multi`
+	]);
+	equal('subject: does not search the body', await found(`subject:"second body"`), []);
+	equal(
+		'two phrases may match two messages of one thread',
+		await found('"first body" "second body"'),
+		[`${stamp} multi`]
+	);
+	equal('…but every term must match somewhere', await found('"first body" "nowhere at all"'), []);
+	equal('is:unread narrows like the filter', await found(`${stamp} is:unread`), [
+		`${stamp} newer`,
+		`${stamp} multi`
+	]);
+	equal('is:read', await found(`${stamp} is:read`), [`${stamp} older`]);
+	equal(
+		'is:read contradicting the Unread tab finds nothing',
+		await found(`${stamp} is:read`, 'unread'),
+		[]
+	);
+	equal('after: on a day keeps that day', await found(`${stamp} after:2020-01-01`), [
+		`${stamp} newer`,
+		`${stamp} multi`,
+		`${stamp} older`
+	]);
+	equal('after: the next day drops them all', await found(`${stamp} after:2020-01-02`), []);
+	equal('before: the seeded day drops them all', await found(`${stamp} before:2020-01-01`), []);
+	equal('before: the next day keeps them', (await found(`${stamp} before:2020-01-02`)).length, 3);
+	equal('an operator typo is text, so it finds nothing', await found(`${stamp} is:unred`), []);
+	equal('the count agrees with the list', await countInboxThreads(db, { query: stamp }), 3);
+	equal(
+		'the count excludes a thread with no visible email',
+		await countInboxThreads(db, { query: `${stamp} deleted-only` }),
+		0
+	);
+
+	console.log('listInboxThreads — keyset paging (US-M05)');
+	const all3 = await listInboxThreads(db, { query: stamp, limit: 10 });
+	const page1 = await listInboxThreads(db, { query: stamp, limit: 2 });
+	const lastOf = (row: (typeof page1)[number]) => ({
+		lastMessageAt: row.lastMessageAt.getTime(),
+		id: row.threadId
+	});
+	const page2 = await listInboxThreads(db, {
+		query: stamp,
+		limit: 2,
+		olderThan: lastOf(page1[1])
+	});
+	equal(
+		'two pages join up with no gap or repeat',
+		[...page1, ...page2].map((row) => row.threadId),
+		all3.map((row) => row.threadId)
+	);
+	equal(
+		'through: returns every row down to and including the cursor',
+		(await listInboxThreads(db, { query: stamp, through: lastOf(page1[1]), limit: 10 })).map(
+			(row) => row.threadId
+		),
+		page1.map((row) => row.threadId)
+	);
+
+	// Three threads with the identical last_message_at: the id tie-breaker must
+	// page through them one at a time without skipping or repeating any.
+	const tied = await db
+		.insert(threads)
+		.values([0, 1, 2].map((n) => ({ subject: `${stamp} tied ${n}`, lastMessageAt: at(40) })))
+		.returning();
+	threadIds.push(...tied.map((row) => row.id));
+	const tiedEmails = await db
+		.insert(emails)
+		.values(
+			tied.map((row, n) => ({
+				threadId: row.id,
+				messageId: `<${stamp}-tied-${n}@invalid>`,
+				direction: 'inbound' as const,
+				fromEmail: 'tied@example.com',
+				toEmails: ['owner@example.com'],
+				subject: `Tied ${n}`,
+				bodyText: 'tied body',
+				receivedAt: at(40)
+			}))
+		)
+		.returning();
+	emailIds.push(...tiedEmails.map((row) => row.id));
+	const tiedAll = await listInboxThreads(db, { query: `${stamp} tied`, limit: 10 });
+	const walked: string[] = [];
+	let cursorRow: (typeof tiedAll)[number] | undefined;
+	for (let step = 0; step < 5; step++) {
+		const next = await listInboxThreads(db, {
+			query: `${stamp} tied`,
+			limit: 1,
+			olderThan: cursorRow ? lastOf(cursorRow) : undefined
+		});
+		if (next.length === 0) break;
+		walked.push(next[0].threadId);
+		cursorRow = next[0];
+	}
+	equal(
+		'paging one at a time walks tied timestamps in id order',
+		walked,
+		tiedAll.map((r) => r.threadId)
+	);
+	equal('…and visits each tied thread once', new Set(walked).size, 3);
+
+	const [hasFile] = await db
+		.insert(attachments)
+		.values({
+			emailId: seededEmails[0].id,
+			filename: 'march.pdf',
+			contentType: 'application/pdf',
+			sizeBytes: 10,
+			r2ObjectKey: `${stamp}/search-attachment`
+		})
+		.returning();
+	attachmentIds.push(hasFile.id);
+	equal('has:attachment finds the thread with a file', await found(`${stamp} has:attachment`), [
 		`${stamp} older`
 	]);
 
