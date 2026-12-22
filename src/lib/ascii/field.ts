@@ -37,7 +37,15 @@ export function registerPlate(el: HTMLElement, level: number): () => void {
 	const p = { el, level };
 	plates.add(p);
 	registry.invalidate?.();
+	// A plate can change size with no scroll or resize (a mail frame grows, a list filters); the
+	// still frame drawn under reduced motion must follow it, or its shadow is left behind.
+	const ro =
+		typeof ResizeObserver === 'undefined'
+			? null
+			: new ResizeObserver(() => registry.invalidate?.());
+	ro?.observe(el);
 	return () => {
+		ro?.disconnect();
 		plates.delete(p);
 		registry.invalidate?.();
 	};

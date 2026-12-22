@@ -188,6 +188,8 @@
 		The mail itself is a light sheet set into the chart: third-party HTML assumes a white page
 		(see `srcdoc.ts`), so the frame stays light in either theme, edged by a neatline.
 	-->
+	<!-- `+ 2`: the 1px neatline top and bottom sits inside this border-box height, and the frame
+		must still show the whole measured body. -->
 	<iframe
 		bind:this={frame}
 		{title}
@@ -196,6 +198,6 @@
 		referrerpolicy="no-referrer"
 		onload={attach}
 		class="block w-full max-w-[72ch] border border-border bg-white outline-offset-4"
-		style="height: {height}px"
+		style="height: {height + 2}px"
 	></iframe>
 </div>
