@@ -3,6 +3,7 @@
 // Pure like `filter.ts` — no env, no db, no DOM — so the server load, the
 // Svelte components and the standalone `tsx` verification script all agree on
 // what a `?q=` value means.
+import { OWNER_TIME_ZONE } from './format';
 import { withListParam } from './params';
 
 /** The query-param name the search lives under (FR-3: `?filter=unread&q=…`). */
@@ -82,9 +83,9 @@ export type InboxSearch = {
 	starred: boolean;
 	/** `in:<mailbox>`: overrides the mailbox the list is showing (`anywhere` = no mailbox). */
 	mailbox: SearchMailbox | null;
-	/** `before:YYYY-MM-DD` — a message received before the start of that day (UTC). */
+	/** `before:YYYY-MM-DD` — a message received before the start of that day (the owner's). */
 	before: string | null;
-	/** `after:YYYY-MM-DD` — a message received on or after that day (UTC). */
+	/** `after:YYYY-MM-DD` — a message received on or after that day (the owner's). */
 	after: string | null;
 };
 
@@ -105,8 +106,8 @@ export const SEARCH_OPERATORS = [
 		insert: 'in:',
 		meaning: 'or inbox, starred, sent, archive, trash'
 	},
-	{ key: 'after:', example: '2026-12-01', insert: 'after:', meaning: 'on or after a day (UTC)' },
-	{ key: 'before:', example: '2026-12-01', insert: 'before:', meaning: 'before a day (UTC)' }
+	{ key: 'after:', example: '2026-12-01', insert: 'after:', meaning: 'on or after a day' },
+	{ key: 'before:', example: '2026-12-01', insert: 'before:', meaning: 'before a day' }
 ] as const;
 
 function emptySearch(): InboxSearch {
@@ -143,9 +144,43 @@ export function parseSearchDate(value: string): string | null {
 	return date.toISOString().slice(0, 10);
 }
 
-/** Start of a parsed search day, in unix ms (UTC midnight). */
+const ownerClock = new Intl.DateTimeFormat('en-US', {
+	timeZone: OWNER_TIME_ZONE,
+	hourCycle: 'h23',
+	year: 'numeric',
+	month: 'numeric',
+	day: 'numeric',
+	hour: 'numeric',
+	minute: 'numeric',
+	second: 'numeric'
+});
+
+/** How far the owner's clock is ahead of UTC at an instant, in ms (negative in the Americas). */
+function ownerOffset(instant: number): number {
+	const parts = ownerClock.formatToParts(instant);
+	const get = (type: Intl.DateTimeFormatPartTypes) =>
+		Number(parts.find((part) => part.type === type)?.value);
+	const wall = Date.UTC(
+		get('year'),
+		get('month') - 1,
+		get('day'),
+		get('hour'),
+		get('minute'),
+		get('second')
+	);
+	return wall - instant;
+}
+
+/**
+ * Start of a parsed search day, in unix ms: midnight in `OWNER_TIME_ZONE`, so a
+ * search day is the same day the message's own timestamp shows.
+ *
+ * The offset is read twice because it is wanted at the owner's midnight, not at
+ * UTC's, and a daylight-saving change can fall between the two.
+ */
 export function searchDateStart(day: string): number {
-	return Date.parse(`${day}T00:00:00.000Z`);
+	const utcMidnight = Date.parse(`${day}T00:00:00.000Z`);
+	return utcMidnight - ownerOffset(utcMidnight - ownerOffset(utcMidnight));
 }
 
 type Token = { key: string | null; value: string; quoted: boolean; raw: string };
