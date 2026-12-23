@@ -70,6 +70,7 @@ import {
 	parseInboxQuery,
 	parseInboxSearch,
 	parseSearchDate,
+	searchDateStart,
 	searchHighlightTerms
 } from '../../inbox/search.js';
 import {
@@ -398,6 +399,15 @@ equal('normalizes a valid day', parseSearchDate('2024-02-29'), '2024-02-29');
 equal('rejects Feb 29 in a common year', parseSearchDate('2025-02-29'), null);
 equal('rejects month 13', parseSearchDate('2026-13-01'), null);
 equal('rejects other shapes', parseSearchDate('12/01/2026'), null);
+
+console.log('searchDateStart');
+const dayStart = (day: string) => new Date(searchDateStart(day)).toISOString();
+equal('a winter day starts at midnight EST', dayStart('2026-12-23'), '2026-12-23T05:00:00.000Z');
+equal('a summer day starts at midnight EDT', dayStart('2026-07-27'), '2026-07-27T04:00:00.000Z');
+equal('the day clocks go forward', dayStart('2026-03-08'), '2026-03-08T05:00:00.000Z');
+equal('the day after', dayStart('2026-03-09'), '2026-03-09T04:00:00.000Z');
+equal('the day clocks go back', dayStart('2026-11-01'), '2026-11-01T04:00:00.000Z');
+equal('the day after that', dayStart('2026-11-02'), '2026-11-02T05:00:00.000Z');
 
 console.log('searchHighlightTerms / highlightSegments');
 equal(
@@ -940,7 +950,8 @@ const emailIds: string[] = [];
 const attachmentIds: string[] = [];
 
 /** A distinct base time well in the past so seeded rows can't outrank real mail. */
-const base = new Date('2020-01-01T00:00:00.000Z').getTime();
+// 9 PM Eastern on Jan 1, already Jan 2 in UTC: the date searches below must go by the former.
+const base = new Date('2020-01-02T02:00:00.000Z').getTime();
 const at = (offsetMinutes: number) => new Date(base + offsetMinutes * 60_000);
 
 try {
