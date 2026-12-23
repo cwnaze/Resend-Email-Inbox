@@ -102,6 +102,15 @@ export function senderLabel(fromName: string | null, fromEmail: string): string 
 	return name ? name : fromEmail;
 }
 
+/**
+ * The owner's time zone, which every date this module writes out is in.
+ *
+ * Named explicitly because these strings are mostly built on the server, and
+ * Vercel's clock is UTC: without it a message sent at 3:04 PM Eastern reads
+ * 8:04 PM. An IANA name rather than an offset, so daylight saving is handled.
+ */
+export const OWNER_TIME_ZONE = 'America/New_York';
+
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -122,8 +131,11 @@ export function relativeTime(date: Date, now: Date = new Date()): string {
 	if (elapsed < HOUR_MS) return `${Math.floor(elapsed / MINUTE_MS)}m ago`;
 	if (elapsed < DAY_MS) return `${Math.floor(elapsed / HOUR_MS)}h ago`;
 	if (elapsed < WEEK_MS) return `${Math.floor(elapsed / DAY_MS)}d ago`;
-	const sameYear = date.getFullYear() === now.getFullYear();
+	const year = (d: Date) =>
+		d.toLocaleDateString('en-US', { timeZone: OWNER_TIME_ZONE, year: 'numeric' });
+	const sameYear = year(date) === year(now);
 	return date.toLocaleDateString('en-US', {
+		timeZone: OWNER_TIME_ZONE,
 		month: 'short',
 		day: 'numeric',
 		...(sameYear ? {} : { year: 'numeric' })
@@ -211,10 +223,12 @@ export function recipientLabel(addresses: string[] | null | undefined): string {
  *
  * Rendered in the viewer's locale-independent `en-US` form for the same reason
  * `relativeTime` does: the app has a single owner and a deterministic string is
- * what makes this assertable from a verification script.
+ * what makes this assertable from a verification script. Always in
+ * `OWNER_TIME_ZONE`, never the running machine's zone.
  */
 export function absoluteTime(date: Date): string {
 	return date.toLocaleString('en-US', {
+		timeZone: OWNER_TIME_ZONE,
 		year: 'numeric',
 		month: 'short',
 		day: 'numeric',

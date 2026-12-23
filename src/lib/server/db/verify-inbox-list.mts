@@ -180,6 +180,16 @@ equal(
 	relativeTime(new Date('2026-07-27T12:05:00.000Z'), now),
 	'now'
 );
+equal(
+	"an absolute date is the owner's day, not the UTC day",
+	relativeTime(new Date('2026-07-11T02:00:00.000Z'), now),
+	'Jul 10'
+);
+equal(
+	"the year is the owner's year, not the UTC year",
+	relativeTime(new Date('2026-01-01T02:00:00.000Z'), now),
+	'Dec 31, 2025'
+);
 
 // ---------------------------------------------------------------------------
 // Pure: the thread view's formatters (US-G01)
@@ -247,18 +257,17 @@ equal(
 	'a@x.com'
 );
 
+// Production runs in UTC, so these must hold whatever zone this script runs in.
+// `\s` because ICU puts a narrow no-break space before AM/PM.
 console.log('absoluteTime');
-// Asserted as a shape rather than an exact string: the output is rendered in
-// the running machine's timezone, so pinning "3:15 PM" would only pass in one.
-// `\s` rather than a literal space: current ICU separates the clock time from
-// the AM/PM marker with a narrow no-break space (U+202F).
-const stampedTime = absoluteTime(new Date('2026-07-25T15:15:00.000Z'));
-check(
-	'renders month, day, year and a 12-hour clock time',
-	/^[A-Z][a-z]{2} \d{1,2}, 2026, \d{1,2}:\d{2}\s?(AM|PM)$/.test(stampedTime),
-	stampedTime
+const absolute = (iso: string) => absoluteTime(new Date(iso)).replace(/\s/g, ' ');
+equal('winter is EST', absolute('2026-12-22T20:04:00.000Z'), 'Dec 22, 2026, 3:04 PM');
+equal('summer is EDT', absolute('2026-07-27T19:04:00.000Z'), 'Jul 27, 2026, 3:04 PM');
+equal(
+	'late evening stays on its own day',
+	absolute('2026-12-23T02:30:00.000Z'),
+	'Dec 22, 2026, 9:30 PM'
 );
-check('includes the year, unlike the list’s relative label', stampedTime.includes('2026'));
 
 // ---------------------------------------------------------------------------
 // Pure: the read/unread filter (US-F03)
